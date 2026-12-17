@@ -26,11 +26,11 @@ const KNOWN_COMMANDS = ['inspect', 'studio', 'patch', 'self-check'];
 
 function printHelp(): void {
   console.log(`
-VeriMark v0.2.0 — 实时真实性标注、学霸眉批考据与非破坏性外骨骼检查工具
+VeriMark v0.3.0 — 非破坏性文档真实性审校、红笔眉批与外骨骼交付工具
 
 用法:
   verimark inspect <文件或目录> [选项]    检查文档/网页/Word(.docx)/PDF/图片/项目包并导出 .verimark/
-  verimark studio [--port 4173]           启动本地交互式 Web 工作台（支持 Lite / Full 模式切换）
+  verimark studio [--port 4173]           启动本地交互式审校工作台（Lite / Full 双模式）
   verimark patch <list|add> [选项]        查看或向 .verimark/ 挂载非破坏性外骨骼补丁
   verimark self-check [--out .verimark]   以本仓库 SPEC 与 PRINCIPLES 为基准执行自身交付自检
 
@@ -40,7 +40,7 @@ inspect 常用选项:
                               executive-report / aigc-creative / software-delivery / custom）
   --genre <auto|id>           指定文体（hard_fact_report / academic_paper / opinion_commentary /
                               literary_creative / technical_spec），控制文学修辞豁免
-  --verify-live               开启 L2 免费公开库联网验真（Crossref/OpenAlex/arXiv + URL 存活，零 API Key）
+  --verify-live               开启 L2 免费公开库联网验真（Crossref/OpenAlex/arXiv 含撤稿检测 + URL 存活）
   --export-annotated          另存带原生批注副本（.verimark-annotated.docx / .pdf / .md），绝不改原件
   --baseline <路径>           附加高权威基准文件或目录（可多次指定）
   --redline <禁用词>          附加自定义红线禁用词（可多次指定）
@@ -134,7 +134,7 @@ function printSummary(report: InspectionReport, outDir: string, annotatedCopies:
         : '⚠️  NEEDS_HUMAN';
 
   console.log('');
-  console.log(`VeriMark v0.2 审查完成 · ${badge}`);
+  console.log(`VeriMark v0.3 审校完成 · ${badge}`);
   console.log(
     `模式: ${report.mode.toUpperCase()} | 模板: ${report.profile.name} (${report.profile.id}) | 体裁: ${report.scholarSummary.genreLabel}${report.scholarSummary.rhetoricExemptionActive ? ' (文学修辞已豁免)' : ''}`
   );
@@ -155,7 +155,7 @@ function printSummary(report: InspectionReport, outDir: string, annotatedCopies:
     .slice(0, 8);
   if (topFindings.length > 0) {
     console.log('');
-    console.log('重点学霸眉批（前 8 条）:');
+    console.log('重点红笔眉批（前 8 条）:');
     for (const a of topFindings) {
       console.log(
         `  [${a.status.toUpperCase()} · ${a.severity}] ${a.anchor.filePath}#L${a.anchor.lineStart} — ${a.marginNote ?? a.title}`
@@ -250,9 +250,10 @@ async function cmdSelfCheck(args: string[]): Promise<void> {
   const readmePath = path.join(cwd, 'README.md');
   const specV1Path = path.join(cwd, 'docs/SPEC-v0.1.md');
   const specV2Path = path.join(cwd, 'docs/SPEC-v0.2.md');
+  const specV3Path = path.join(cwd, 'docs/SPEC-v0.3.md');
   const principlesPath = path.join(cwd, 'docs/PRINCIPLES.md');
 
-  const baselines = [specV1Path, specV2Path, principlesPath].filter((p) => fs.existsSync(p));
+  const baselines = [specV1Path, specV2Path, specV3Path, principlesPath].filter((p) => fs.existsSync(p));
   if (!fs.existsSync(readmePath)) {
     console.error(`错误：在 ${cwd} 中未找到 README.md，无法执行自身交付检查。`);
     process.exit(1);

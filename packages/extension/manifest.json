@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "VeriMark — 实时网页真实性标注",
-  "version": "0.2.0",
-  "description": "在任意网页上实时增加真实性视觉批注、索引抽屉、可展开考据线索与安全改写建议（支持零 API 离线确定性模式与 BYOK 增强）。",
+  "name": "VeriMark — 网页红笔眉批与信源溯源",
+  "version": "0.3.0",
+  "description": "在任意网页原地叠加非破坏性红笔眉批、风险脉络条、SIFT 考据与安全改写（支持零 API 离线核验与离线批注版另存）。",
   "permissions": [
     "activeTab",
     "storage",

@@ -202,6 +202,12 @@ export function buildTextAnchor(
     prefix,
     exactQuote,
     suffix,
+    w3cSelector: {
+      type: 'TextQuoteSelector',
+      exact: exactQuote,
+      prefix,
+      suffix,
+    },
     ...(pageNumber ? { pageNumber } : {}),
   };
 }

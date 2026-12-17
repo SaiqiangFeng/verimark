@@ -79,7 +79,15 @@ async function fetchWithTimeout(url: string, timeoutMs: number, accept = 'applic
 async function verifyDoi(
   src: SourceEvaluation,
   timeoutMs: number
-): Promise<{ ok: boolean; status?: number; canonicalTitle?: string; year?: string; author?: string; note: string }> {
+): Promise<{
+  ok: boolean;
+  retracted?: boolean;
+  status?: number;
+  canonicalTitle?: string;
+  year?: string;
+  author?: string;
+  note: string;
+}> {
   const doi = src.target.replace(/^https?:\/\/doi\.org\//i, '').trim();
   const res = await fetchWithTimeout(`https://api.crossref.org/works/${encodeURIComponent(doi)}`, timeoutMs);
   if (res.status === 404) {
@@ -98,6 +106,8 @@ async function verifyDoi(
       author?: Array<{ family?: string; given?: string }>;
       issued?: { 'date-parts'?: number[][] };
       'container-title'?: string[];
+      'update-to'?: Array<{ type?: string; label?: string }>;
+      relation?: Record<string, unknown>;
     };
   };
   const msg = data.message;
@@ -105,8 +115,27 @@ async function verifyDoi(
   const author = msg?.author?.[0] ? `${msg.author[0].given ?? ''} ${msg.author[0].family ?? ''}`.trim() : undefined;
   const year = msg?.issued?.['date-parts']?.[0]?.[0]?.toString();
   const venue = msg?.['container-title']?.[0];
+
+  const isRetracted =
+    Boolean(msg?.relation && ('is-retracted-by' in msg.relation || 'is-retraction-of' in msg.relation)) ||
+    Boolean(msg?.['update-to']?.some((u) => /retract/i.test(`${u.type ?? ''} ${u.label ?? ''}`))) ||
+    Boolean(title && /^retracted[:\s]/i.test(title));
+
+  if (isRetracted) {
+    return {
+      ok: false,
+      retracted: true,
+      status: 200,
+      canonicalTitle: title,
+      year,
+      author,
+      note: `🚨 Crossref 标记该论文已被撤稿（Retracted）：「${title ?? doi}」${venue ? `（${venue}）` : ''}。请立即移除或说明撤稿背景，切勿当作有效依据。`,
+    };
+  }
+
   return {
     ok: true,
+    retracted: false,
     status: 200,
     canonicalTitle: title,
     year,
@@ -149,8 +178,7 @@ async function verifyArxiv(
 async function verifyBibliographyEntry(
   src: SourceEvaluation,
   timeoutMs: number
-): Promise<{ ok: boolean; canonicalTitle?: string; doiUrl?: string; year?: string; note: string }> {
-  // Query OpenAlex works search (free, zero API key)
+): Promise<{ ok: boolean; retracted?: boolean; canonicalTitle?: string; doiUrl?: string; year?: string; note: string }> {
   const query = src.target
     .replace(/^\[?\d+\]?\.?\s*/, '')
     .replace(/\s+/g, ' ')
@@ -170,21 +198,35 @@ async function verifyBibliographyEntry(
   const data = (await res.json()) as {
     results?: Array<{
       title?: string;
+      display_name?: string;
       doi?: string;
       publication_year?: number;
+      is_retracted?: boolean;
     }>;
   };
   const results = data.results ?? [];
   for (const cand of results) {
-    if (!cand.title) continue;
-    const score = tokenOverlapRatio(query, cand.title);
+    const candTitle = cand.title ?? cand.display_name;
+    if (!candTitle) continue;
+    const score = tokenOverlapRatio(query, candTitle);
     if (score >= 0.45) {
+      if (cand.is_retracted) {
+        return {
+          ok: false,
+          retracted: true,
+          canonicalTitle: candTitle,
+          doiUrl: cand.doi ?? undefined,
+          year: cand.publication_year?.toString(),
+          note: `🚨 OpenAlex 实查标记该参考文献已被撤稿（is_retracted=true）：「${candTitle}」${cand.publication_year ? `（${cand.publication_year}）` : ''}。`,
+        };
+      }
       return {
         ok: true,
-        canonicalTitle: cand.title,
+        retracted: false,
+        canonicalTitle: candTitle,
         doiUrl: cand.doi ?? undefined,
         year: cand.publication_year?.toString(),
-        note: `OpenAlex 实查命中匹配文献：「${cand.title}」${cand.publication_year ? `（${cand.publication_year}）` : ''}`,
+        note: `OpenAlex 实查命中匹配文献：「${candTitle}」${cand.publication_year ? `（${cand.publication_year}）` : ''}`,
       };
     }
   }
@@ -361,6 +403,31 @@ export async function runLiveSourceVerification(
             rewriteOptions: [],
             createdAt: now,
           });
+        } else if (r.retracted) {
+          src.verifiedLive = true;
+          src.retracted = true;
+          src.tier = 'S4_broken_or_fabricated';
+          src.echoRisk = 'high';
+          src.rationale = r.note;
+          report.annotations.push({
+            id: `ann_live_${stableHash(`doi:retracted:${src.target}`)}`,
+            ruleId: 'rule:live-retraction-check',
+            title: `引用了已被撤稿的论文（Retracted）：${r.canonicalTitle?.slice(0, 44) ?? src.label}`,
+            marginNote: '🚨 撤稿论文警报（Retracted）：Crossref 标记此文已撤稿',
+            status: 'conflict',
+            severity: 'blocker',
+            category: 'citation',
+            origin: 'live_verifier',
+            verificationLayer: 'L2_live_public',
+            sourceTier: 'S4_broken_or_fabricated',
+            citationVerified: false,
+            anchor,
+            explanation: r.note,
+            evidenceRefs: [{ label: 'Crossref 撤稿状态记录', kind: 'live_registry', target: src.target }],
+            suggestedQueries: [],
+            rewriteOptions: [],
+            createdAt: now,
+          });
         } else if (r.status === 404) {
           src.verifiedLive = true;
           src.tier = 'S4_broken_or_fabricated';
@@ -458,6 +525,31 @@ export async function runLiveSourceVerification(
             verificationLayer: 'L2_live_public',
             sourceTier: 'S0_primary',
             citationVerified: true,
+            anchor,
+            explanation: r.note,
+            evidenceRefs: r.doiUrl ? [{ label: r.doiUrl, kind: 'live_registry', target: r.doiUrl }] : [],
+            suggestedQueries: [],
+            rewriteOptions: [],
+            createdAt: now,
+          });
+        } else if (r.retracted) {
+          src.verifiedLive = true;
+          src.retracted = true;
+          src.tier = 'S4_broken_or_fabricated';
+          src.echoRisk = 'high';
+          src.rationale = r.note;
+          report.annotations.push({
+            id: `ann_live_${stableHash(`bib:retracted:${src.target}`)}`,
+            ruleId: 'rule:live-retraction-check',
+            title: `引用了已被撤稿的参考文献（Retracted）：${r.canonicalTitle?.slice(0, 42) ?? src.label}`,
+            marginNote: '🚨 撤稿论文警报（Retracted）：OpenAlex 标记该文献已撤稿',
+            status: 'conflict',
+            severity: 'blocker',
+            category: 'citation',
+            origin: 'live_verifier',
+            verificationLayer: 'L2_live_public',
+            sourceTier: 'S4_broken_or_fabricated',
+            citationVerified: false,
             anchor,
             explanation: r.note,
             evidenceRefs: r.doiUrl ? [{ label: r.doiUrl, kind: 'live_registry', target: r.doiUrl }] : [],

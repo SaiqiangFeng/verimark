@@ -115,8 +115,8 @@ describe('VeriMark Core — Deterministic Rules & Exoskeleton', () => {
 
     const md = renderAuditReportMarkdown(report);
     expect(md).toContain('审查覆盖范围与盲区自检');
-    expect(md).toContain('30 秒学霸批注总览卡');
-    expect(renderAnnotatedMarkdown(report)).toContain('VeriMark 学霸批注副本');
+    expect(md).toContain('审校总览 · 30 秒透视');
+    expect(renderAnnotatedMarkdown(report)).toContain('VeriMark 审校批注副本');
     expect(renderEffectiveOverridesMarkdown(report)).toContain(patch.id);
     expect(renderHumanSignoffMarkdown(report)).toContain('极简真人终审签核单');
   });
@@ -448,8 +448,8 @@ describe('VeriMark V0.2 — Rigorous Four-Persona Methodology, L2 Live Verifier 
     const contentTypes = strFromU8(files['[Content_Types].xml']);
     const relsXml = strFromU8(files['word/_rels/document.xml.rels']);
 
-    expect(commentsXml).toContain('VeriMark 学霸批注');
-    expect(commentsXml).toContain('30秒学霸总览卡');
+    expect(commentsXml).toContain('VeriMark 审校批注');
+    expect(commentsXml).toContain('VeriMark 审校总览');
     expect(docXml).toContain('<w:commentRangeStart');
     expect(docXml).toContain('<w:commentReference');
     expect(contentTypes).toContain('/word/comments.xml');
@@ -492,5 +492,148 @@ describe('VeriMark V0.2 — Rigorous Four-Persona Methodology, L2 Live Verifier 
     expect(fs.existsSync(path.join(REPO_ROOT, '.github/workflows/verimark-audit.yml'))).toBe(true);
   });
 });
+
+describe('VeriMark V0.3 SOTA Standards (SPEC-20 ~ SPEC-23)', () => {
+  it('flags retracted DOIs via Crossref update-to / OpenAlex is_retracted as S4 blocker conflict (SPEC-20)', async () => {
+    const doc: InputDocument = {
+      path: 'retracted-ref.md',
+      content: `# 综述摘录
+
+该临床试验号称疗效达到 95% [1]。
+
+## 参考文献
+[1] Smith, J. (2020). Miracle Cure Trial. doi:10.1000/retracted.demo.2020
+[2] Doe, A. (2021). Secondary Retracted Study. Journal of Medicine, 12(3), 10-20.
+`,
+    };
+    const base = await inspectDocuments([doc], { mode: 'lite', profileId: 'academic-homework' });
+
+    const mockFetch = vi.fn(async (input: string | URL) => {
+      const url = String(input);
+      if (url.includes('api.crossref.org/works/10.1000%2Fretracted.demo.2020')) {
+        return new Response(
+          JSON.stringify({
+            message: {
+              title: ['Miracle Cure Trial'],
+              'update-to': [{ type: 'retraction', label: 'Retraction' }],
+            },
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('api.openalex.org/works')) {
+        return new Response(
+          JSON.stringify({
+            results: [
+              {
+                display_name: 'Secondary Retracted Study',
+                publication_year: 2021,
+                is_retracted: true,
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response('', { status: 404 });
+    });
+
+    vi.stubGlobal('fetch', mockFetch);
+    try {
+      const liveReport = await runLiveSourceVerification(base, [doc], { maxChecks: 6 });
+      const retractedAnns = liveReport.annotations.filter((a) => a.ruleId === 'rule:live-retraction-check');
+      expect(retractedAnns.length).toBeGreaterThanOrEqual(1);
+      expect(retractedAnns.every((a) => a.status === 'conflict' && a.severity === 'blocker')).toBe(true);
+      expect(liveReport.sourceEvaluations.some((s) => s.retracted === true && s.tier === 'S4_broken_or_fabricated')).toBe(
+        true
+      );
+      expect(liveReport.verdict).toBe('FAIL');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('catches forensic percentage-share table sum != 100% and computes claimGrounding breakdown (SPEC-21)', async () => {
+    const doc: InputDocument = {
+      path: 'market-share.md',
+      content: `# 市场份额呈报
+
+| 区域 | 市场占比 | 同比 |
+|---|---:|---:|
+| 华东区 | 45% | +12% |
+| 华南区 | 38% | +9% |
+| 华北区 | 29% | +5% |
+`,
+    };
+    const report = await inspectDocuments([doc], { mode: 'lite', profileId: 'executive-report' });
+    expect(
+      report.annotations.some(
+        (a) => a.ruleId === 'rule:arithmetic-denominator-check' && a.status === 'conflict' && a.title.includes('100%')
+      )
+    ).toBe(true);
+    expect(report.scholarSummary.claimGrounding.totalSentences).toBeGreaterThan(0);
+    expect(report.scholarSummary.claimGrounding.conflictClaims).toBeGreaterThanOrEqual(1);
+  });
+
+  it('extracts IPTC DigitalSourceType and C2PA JUMBF claim_generator from PNG chunks (SPEC-22)', () => {
+    const makeChunk = (type: string, data: Uint8Array): Uint8Array => {
+      const out = new Uint8Array(12 + data.length);
+      const dv = new DataView(out.buffer);
+      dv.setUint32(0, data.length, false);
+      for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+      out.set(data, 8);
+      return out;
+    };
+    const sig = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+    const ihdr = new Uint8Array(13);
+    new DataView(ihdr.buffer).setUint32(0, 640, false);
+    new DataView(ihdr.buffer).setUint32(4, 480, false);
+
+    const xmpPayload =
+      'XML:com.adobe.xmp\0\0\0\0\0<x:xmpmeta><rdf:Description iptcExt:DigitalSourceType="http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia"/></x:xmpmeta>';
+    const itxtData = new TextEncoder().encode(xmpPayload);
+    const cabxData = new TextEncoder().encode('jumbc2pa\0claim_generator="Adobe Firefly 3.0"');
+
+    const parts = [sig, makeChunk('IHDR', ihdr), makeChunk('iTXt', itxtData), makeChunk('caBX', cabxData), makeChunk('IEND', new Uint8Array(0))];
+    const totalLen = parts.reduce((acc, p) => acc + p.length, 0);
+    const png = new Uint8Array(totalLen);
+    let off = 0;
+    for (const p of parts) {
+      png.set(p, off);
+      off += p.length;
+    }
+
+    const forensic = inspectImageBytes('synthetic-c2pa.png', png);
+    expect(forensic.format).toBe('png');
+    expect(forensic.width).toBe(640);
+    expect(forensic.height).toBe(480);
+    expect(forensic.digitalSourceType).toBe('trainedAlgorithmicMedia');
+    expect(forensic.c2paClaimGenerator).toContain('Adobe Firefly');
+    expect(forensic.provenanceStatus).toBe('c2pa_found');
+  });
+
+  it('emits W3C Web Annotation TextQuoteSelector and SIFT verification steps (SPEC-23)', async () => {
+    const doc: InputDocument = {
+      path: 'sift-w3c.md',
+      content: `# 行业观察
+
+最新调研宣称全行业 78% 的企业已完成全面自动化部署，但未附来源。
+`,
+    };
+    const report = await inspectDocuments([doc], { mode: 'lite', profileId: 'article-essay' });
+    expect(report.annotations.length).toBeGreaterThan(0);
+
+    const first = report.annotations[0];
+    expect(first.anchor.w3cSelector).toBeDefined();
+    expect(first.anchor.w3cSelector?.type).toBe('TextQuoteSelector');
+    expect(first.anchor.w3cSelector?.exact).toBe(first.anchor.exactQuote);
+
+    const queries = buildResearchQueries(first.anchor.exactQuote, 'fact');
+    expect(queries.some((q) => q.siftStep === 'trace_original')).toBe(true);
+    expect(queries.some((q) => q.siftStep === 'find_coverage')).toBe(true);
+    expect(queries.some((q) => q.siftStep === 'investigate_source')).toBe(true);
+  });
+});
+
 
 

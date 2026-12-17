@@ -53,7 +53,7 @@ const ORIGINAL_THINKING_PATTERNS: Array<{ regex: RegExp; reason: string }> = [
 ];
 
 /**
- * Generates an ultra-concise 1-line "清北学霸眉批" tailored to each finding.
+ * Generates an ultra-concise 1-line editorial redline margin note tailored to each finding.
  */
 export function buildScholarMarginNote(ann: AnnotationItem): string {
   if (ann.marginNote && ann.marginNote.trim().length > 0) return ann.marginNote;
@@ -308,7 +308,7 @@ export function buildProbingQuestions(
 }
 
 /**
- * Builds the 30-second "清北学霸总览卡" (ScholarSummary) that sits above the dual-column reading surface.
+ * Builds the 30-second Executive Editorial Brief (ScholarSummary) that sits above the reading surface.
  */
 export function buildScholarSummary(params: {
   profileId: ProfileId;
@@ -316,8 +316,9 @@ export function buildScholarSummary(params: {
   genreResult: GenreDetectionResult;
   annotations: AnnotationItem[];
   sources: SourceEvaluation[];
+  exemptedLiterarySentences?: number;
 }): ScholarSummary {
-  const { profileId, docs, genreResult, annotations, sources } = params;
+  const { profileId, docs, genreResult, annotations, sources, exemptedLiterarySentences = 0 } = params;
 
   // Populate crisp 1-line marginNote on every annotation
   for (const ann of annotations) {
@@ -349,7 +350,7 @@ export function buildScholarSummary(params: {
           ? '缺出处'
           : a.status === 'unknown'
             ? '盲区/未明'
-            : '推断/套话',
+            : '推断/信号',
     marginNote: a.marginNote ?? a.title,
     status: a.status,
     severity: a.severity,
@@ -358,11 +359,17 @@ export function buildScholarSummary(params: {
   const blockerCount = annotations.filter((a) => a.severity === 'blocker').length;
   const conflictCount = annotations.filter((a) => a.status === 'conflict').length;
   const unverifiedCount = annotations.filter((a) => a.status === 'unverified').length;
+  const groundedCount = annotations.filter((a) => a.status === 'verified').length;
+  const totalSentences = docs.reduce((sum, d) => sum + d.sentences.length, 0);
+  const verifiableClaims = Math.max(
+    groundedCount + unverifiedCount + conflictCount,
+    Math.max(0, totalSentences - exemptedLiterarySentences)
+  );
   const probeDisplayCount = Math.min(3, probingQuestions.length);
 
   let oneLineVerdict = '';
   if (blockerCount > 0) {
-    oneLineVerdict = `存在 ${blockerCount} 处阻断级硬伤（如伪造/悬空引文、算术不平或基准冲突），建议先按右侧眉批逐条质询后再采信。`;
+    oneLineVerdict = `存在 ${blockerCount} 处阻断级硬伤（如伪造/撤稿/悬空引文、算术不平或基准冲突），建议先按右侧红笔眉批逐条质询后再采信。`;
   } else if (conflictCount > 0 || unverifiedCount > 0) {
     oneLineVerdict = `未见一票否决硬伤，但有 ${conflictCount} 处口径/夸大疑点与 ${unverifiedCount} 处缺一手出处断言；先看下方 ${probeDisplayCount} 个关键追问即可快速把关。`;
   } else {
@@ -378,6 +385,14 @@ export function buildScholarSummary(params: {
     echoChamberRisk: tierSummary.echoChamberRisk,
     echoChamberNote: tierSummary.echoChamberNote,
     oneLineVerdict,
+    claimGrounding: {
+      totalSentences,
+      verifiableClaims,
+      groundedClaims: groundedCount,
+      unverifiedClaims: unverifiedCount,
+      conflictClaims: conflictCount,
+      rhetoricExempted: exemptedLiterarySentences,
+    },
     topMarginalia,
     originalThinkingAnchors: thinking.originalThinkingAnchors,
     aiTemplateSignals: thinking.aiTemplateSignals,

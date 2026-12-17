@@ -246,7 +246,7 @@ function buildCommentLinesForAnnotation(ann: AnnotationItem): string[] {
 function buildScholarOverviewCommentLines(report: InspectionReport): string[] {
   const s = report.scholarSummary;
   const lines = [
-    `【VeriMark 30秒学霸总览卡 · ${report.verdict}】`,
+    `【VeriMark 审校总览 · ${report.verdict}】`,
     `体裁与模板：${s.genreLabel}${s.rhetoricExemptionActive ? '（已启用文学修辞豁免）' : ''} ｜ ${report.profile.name}`,
     `总评：${s.oneLineVerdict}`,
     `信源态势：${s.echoChamberNote}`,
@@ -326,7 +326,7 @@ export function exportAnnotatedDocx(
           `<w:p><w:r><w:t xml:space="preserve">${escapeXml(l)}</w:t></w:r></w:p>`
       )
       .join('');
-    return `<w:comment w:id="${id}" w:author="VeriMark 学霸批注" w:date="${escapeXml(nowIso)}" w:initials="${initials}">${pNodes}</w:comment>`;
+    return `<w:comment w:id="${id}" w:author="VeriMark 审校批注" w:date="${escapeXml(nowIso)}" w:initials="${initials}">${pNodes}</w:comment>`;
   };
 
   // Anchor Comment #0 (30-second Scholar Overview Card) on the first non-empty paragraph
@@ -491,11 +491,11 @@ export async function exportAnnotatedPdf(
     page.node.addAnnot(annotRef);
   };
 
-  // Page 1 top-right: 30s Scholar Brief sticky note
+  // Page 1 top-right: Editorial Overview sticky note
   addStickyNote(
     0,
     0.06,
-    `VeriMark 30秒学霸总览卡 (${report.verdict})`,
+    `VeriMark 审校总览 (${report.verdict})`,
     buildScholarOverviewCommentLines(report).join('\n'),
     report.verdict === 'FAIL' ? [0.76, 0.22, 0.17] : report.verdict === 'PASS' ? [0.16, 0.49, 0.34] : [0.78, 0.52, 0.08]
   );

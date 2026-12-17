@@ -25,33 +25,37 @@ export function buildResearchQueries(quote: string, category: string): ResearchQ
   const enc = encodeURIComponent(coreQuery);
   const items: ResearchQueryItem[] = [
     {
-      label: '学术文献核验（Google Scholar）',
+      label: 'T · 回溯一手原典（Google Scholar / DOI）',
       query: coreQuery,
       url: `https://scholar.google.com/scholar?q=${enc}`,
-      sourceHint: '核查论文、学术专著与一手引文',
+      sourceHint: 'SIFT · Trace：直查论文、学术专著或原始统计公报',
+      siftStep: 'trace_original',
     },
     {
-      label: '通用词条与年表对照（Wikipedia）',
+      label: 'F · 寻找独立交叉报道（OpenAlex / 跨源检索）',
       query: coreQuery,
-      url: `https://zh.wikipedia.org/w/index.php?search=${enc}`,
-      sourceHint: '快速核对年份、人物生卒与历史事件线索（不可作最终一手出处）',
+      url: `https://openalex.org/works?page=1&filter=default.search:${enc}`,
+      sourceHint: 'SIFT · Find Better Coverage：检查是否存在多个独立信源交叉印证，破除单一回声室',
+      siftStep: 'find_coverage',
     },
   ];
 
   if (bookMatches.length > 0 || category === 'citation' || /史|朝|宋|唐|汉|清|元|明/.test(cleaned)) {
     const primaryBook = bookMatches[0]?.replace(/[《》]/g, '') ?? coreQuery;
     items.push({
-      label: '古籍原典检索（中国哲学书电子化计划 ctext）',
+      label: 'T · 古籍原典逐字核对（ctext）',
       query: primaryBook,
       url: `https://ctext.org/searchbooks.pl?if=gb&searchu=${encodeURIComponent(primaryBook)}`,
-      sourceHint: '直查正史与传世古籍原文，确认卷次与字句',
+      sourceHint: 'SIFT · Trace：对照传世原典卷次字句，识别转引篡改',
+      siftStep: 'trace_original',
     });
   } else {
     items.push({
-      label: '公开网络交叉查证',
+      label: 'I · 核查信源背景与多方报道',
       query: coreQuery,
       url: `https://www.google.com/search?q=${enc}`,
-      sourceHint: '检索官方公告、原始报道或权威机构数据',
+      sourceHint: 'SIFT · Investigate：核实原始发布机构、利益披露与权威媒体跟进',
+      siftStep: 'investigate_source',
     });
   }
 

@@ -218,40 +218,117 @@ function runSingleDocRules(
       const totalRowIdx = rows.findIndex((r) =>
         /^(?:(?:合计|总计|小计|汇总)(?:$|[\s（(：:])|(?:total|sum)\b)/i.test((r.cells[0] ?? '').trim())
       );
-      if (totalRowIdx < 2) return;
-      const dataRows = rows.slice(0, totalRowIdx);
-      const totalRow = rows[totalRowIdx];
-      const colCount = Math.min(totalRow.cells.length, dataRows[0]?.cells.length ?? 0);
 
+      // Case A: Table has an explicit Total/合计 row — verify numeric sums AND share columns
+      if (totalRowIdx >= 2) {
+        const dataRows = rows.slice(0, totalRowIdx);
+        const totalRow = rows[totalRowIdx];
+        const colCount = Math.min(totalRow.cells.length, dataRows[0]?.cells.length ?? 0);
+
+        for (let col = 1; col < colCount; col++) {
+          const header = totalRow.headers[col] ?? `第 ${col + 1} 列`;
+          const isShareCol = /(占比|份额|比例|构成|share|proportion)/i.test(header);
+          const isOtherRateCol = !isShareCol && /(%|率|同比|环比|增速|均|ratio|rate|avg|growth)/i.test(header);
+          if (isOtherRateCol) continue;
+          if (!isShareCol && /%/.test(totalRow.cells[col] ?? '')) continue;
+
+          const stated = parseNumericCell(totalRow.cells[col] ?? '');
+          if (stated === null) continue;
+          const nums: number[] = [];
+          let allNumeric = true;
+          for (const dr of dataRows) {
+            const n = parseNumericCell(dr.cells[col] ?? '');
+            if (n === null) {
+              allNumeric = false;
+              break;
+            }
+            nums.push(n);
+          }
+          if (!allNumeric || nums.length < 2) continue;
+          const computed = Math.round(nums.reduce((a, b) => a + b, 0) * 1000) / 1000;
+          const expectedTarget = isShareCol ? 100 : stated;
+          const tolerance = isShareCol ? 1.5 : Math.max(0.05, Math.abs(stated) * 0.005);
+          if (Math.abs(computed - expectedTarget) > tolerance) {
+            const lineStr = doc.lines[totalRow.line - 1] ?? totalRow.cells.join(' | ');
+            const charIdx = Math.max(0, doc.normalizedText.indexOf(lineStr));
+            const suffix = isShareCol ? '%' : '';
+            out.push({
+              id: makeAnnotationId(rArith.id, doc.path, totalRow.line, `sum-${col}-${computed}-${expectedTarget}`),
+              ruleId: rArith.id,
+              title: isShareCol
+                ? `占比构成加总偏离 100%（「${header}」：各分项之和为 ${computed}%）`
+                : `表格算术加总不平（「${header}」：分项合计 ${computed} ≠ 表格总计 ${stated}）`,
+              marginNote: isShareCol
+                ? `📐 占比之和=${computed}%（偏离 100%）`
+                : `📐 算术不平：「${header}」分项相加=${computed}，表格却写 ${stated}`,
+              status: 'conflict',
+              severity: rArith.defaultSeverity,
+              category: 'arithmetic',
+              origin: 'deterministic',
+              verificationLayer: 'L1_deterministic',
+              anchor: buildTextAnchor(
+                doc.path,
+                doc.normalizedText,
+                doc.lines,
+                0,
+                charIdx,
+                charIdx + lineStr.length,
+                lineStr.trim()
+              ),
+              explanation: `对表格列「${header}」执行确定性法证加总核验：上方 ${nums.length} 个分项（${nums.join(' + ')}）实际之和为 ${computed}${suffix}，而预期合计为 ${expectedTarget}${suffix}（差额 ${(expectedTarget - computed).toFixed(2)}${suffix}）。请核对是否漏项、口径重复或录入错误。`,
+              evidenceRefs: [
+                {
+                  label: `分项明细：${nums.join(' + ')} = ${computed}${suffix}`,
+                  kind: 'inline_citation',
+                  target: doc.path,
+                  line: totalRow.line,
+                },
+              ],
+              suggestedQueries: [],
+              rewriteOptions: buildDeterministicRewrites(
+                lineStr.trim(),
+                'internal_conflict',
+                `将「${header}」合计核对为 ${computed}${suffix}，或加注说明差额口径来源`
+              ),
+              createdAt: now,
+            });
+          }
+        }
+        return;
+      }
+
+      // Case B: No explicit Total row — still run forensic 100% share-sum check on share/proportion columns
+      const colCount = rows[0]?.cells.length ?? 0;
+      const lastRow = rows[rows.length - 1];
       for (let col = 1; col < colCount; col++) {
-        // Skip rate/percentage/ratio columns (rates don't sum linearly!)
-        const header = totalRow.headers[col] ?? `第 ${col + 1} 列`;
-        if (/(%|率|同比|环比|占比|增速|均|ratio|rate|avg|growth)/i.test(header)) continue;
-        if (/%/.test(totalRow.cells[col] ?? '')) continue;
-
-        const stated = parseNumericCell(totalRow.cells[col] ?? '');
-        if (stated === null) continue;
+        const header = rows[0].headers[col] ?? `第 ${col + 1} 列`;
+        const isShareCol = /(占比|份额|比例|构成|share|proportion)/i.test(header);
+        if (!isShareCol) continue;
         const nums: number[] = [];
-        let allNumeric = true;
-        for (const dr of dataRows) {
-          const n = parseNumericCell(dr.cells[col] ?? '');
+        let allPercent = true;
+        for (const r of rows) {
+          const cell = r.cells[col] ?? '';
+          if (!/%/.test(cell)) {
+            allPercent = false;
+            break;
+          }
+          const n = parseNumericCell(cell);
           if (n === null) {
-            allNumeric = false;
+            allPercent = false;
             break;
           }
           nums.push(n);
         }
-        if (!allNumeric || nums.length < 2) continue;
+        if (!allPercent || nums.length < 3) continue;
         const computed = Math.round(nums.reduce((a, b) => a + b, 0) * 1000) / 1000;
-        const tolerance = Math.max(0.05, Math.abs(stated) * 0.005);
-        if (Math.abs(computed - stated) > tolerance) {
-          const lineStr = doc.lines[totalRow.line - 1] ?? totalRow.cells.join(' | ');
+        if (Math.abs(computed - 100) > 1.5) {
+          const lineStr = doc.lines[lastRow.line - 1] ?? lastRow.cells.join(' | ');
           const charIdx = Math.max(0, doc.normalizedText.indexOf(lineStr));
           out.push({
-            id: makeAnnotationId(rArith.id, doc.path, totalRow.line, `sum-${col}-${computed}-${stated}`),
+            id: makeAnnotationId(rArith.id, doc.path, lastRow.line, `share-${col}-${computed}`),
             ruleId: rArith.id,
-            title: `表格算术加总不平（「${header}」：分项合计 ${computed} ≠ 表格总计 ${stated}）`,
-            marginNote: `📐 算术不平：「${header}」分项相加=${computed}，表格却写 ${stated}`,
+            title: `占比构成加总偏离 100%（「${header}」：${nums.length} 项之和为 ${computed}%）`,
+            marginNote: `📐 占比之和=${computed}%（应接近 100%）`,
             status: 'conflict',
             severity: rArith.defaultSeverity,
             category: 'arithmetic',
@@ -266,20 +343,20 @@ function runSingleDocRules(
               charIdx + lineStr.length,
               lineStr.trim()
             ),
-            explanation: `对表格列「${header}」执行确定性加总核验：上方 ${nums.length} 个分项（${nums.join(' + ')}）实际之和为 ${computed}，而第 ${totalRow.line} 行「${totalRow.cells[0]}」标称为 ${stated}（差额 ${(stated - computed).toFixed(2)}）。请核对是否漏项、口径重复或录入错误。`,
+            explanation: `对表格占比列「${header}」执行确定性加总核验：${nums.length} 个构成项（${nums.join('% + ')}%）之和为 ${computed}%，偏离 100%（差额 ${(computed - 100).toFixed(2)}%）。请确认是否遗漏“其他”项、口径重叠或录入错误。`,
             evidenceRefs: [
               {
-                label: `分项明细：${nums.join(' + ')} = ${computed}`,
+                label: `占比分项明细：${nums.join('% + ')}% = ${computed}%`,
                 kind: 'inline_citation',
                 target: doc.path,
-                line: totalRow.line,
+                line: lastRow.line,
               },
             ],
             suggestedQueries: [],
             rewriteOptions: buildDeterministicRewrites(
               lineStr.trim(),
               'internal_conflict',
-              `将「${header}」合计核对为 ${computed}，或加注说明差额 ${(stated - computed).toFixed(2)} 的口径来源`
+              `核对「${header}」各构成项占比之和使其等于 100%，或加注说明可多选/未计入“其他”项`
             ),
             createdAt: now,
           });
@@ -493,34 +570,40 @@ function runSingleDocRules(
       });
     }
 
+    const isMathSum100 = (matched: string, text: string) =>
+      matched === '100%' &&
+      /(?:偏离|等于|之和|总和|加总|合计|不等于|≠|!=|sum|total|add up)[^。，；]{0,16}100%/i.test(text);
+
     // 6. Unverified specific dates, stats, percentages, or statute titles
     if (rDates && HARD_DATE_OR_STAT_REGEX.test(s.text) && !s.hasCitation) {
       const m = s.text.match(HARD_DATE_OR_STAT_REGEX)?.[0] ?? '具体数据/年代';
-      out.push({
-        id: makeAnnotationId(rDates.id, doc.path, s.lineStart, s.text),
-        ruleId: rDates.id,
-        title: `缺出处硬断言：「${m}」`,
-        marginNote: `📌 裸奔硬数据「${m}」：未附一手来源，点开溯源`,
-        status: 'unverified',
-        severity: rDates.defaultSeverity,
-        category: 'citation',
-        origin: 'deterministic',
-        verificationLayer: 'L1_deterministic',
-        register,
-        citationVerified: false,
-        anchor,
-        explanation: `句中包含具体年代、量化数值或专名法令（${m}），但同句及本段未检测到来源链接、文献卷次或脚注编号，建议补充出处或展开考据。`,
-        evidenceRefs: [],
-        suggestedQueries: buildResearchQueries(s.text, 'citation'),
-        rewriteOptions: buildDeterministicRewrites(s.text, 'unverified'),
-        createdAt: now,
-      });
+      if (!isMathSum100(m, s.text)) {
+        out.push({
+          id: makeAnnotationId(rDates.id, doc.path, s.lineStart, s.text),
+          ruleId: rDates.id,
+          title: `缺出处硬断言：「${m}」`,
+          marginNote: `📌 裸奔硬数据「${m}」：未附一手来源，点开溯源`,
+          status: 'unverified',
+          severity: rDates.defaultSeverity,
+          category: 'citation',
+          origin: 'deterministic',
+          verificationLayer: 'L1_deterministic',
+          register,
+          citationVerified: false,
+          anchor,
+          explanation: `句中包含具体年代、量化数值或专名法令（${m}），但同句及本段未检测到来源链接、文献卷次或脚注编号，建议补充出处或展开考据。`,
+          evidenceRefs: [],
+          suggestedQueries: buildResearchQueries(s.text, 'citation'),
+          rewriteOptions: buildDeterministicRewrites(s.text, 'unverified'),
+          createdAt: now,
+        });
+      }
     }
 
     // 7. Absolutist / exaggerated phrasing (AUTOMATICALLY EXEMPT for literary/artistic rhetoric!)
     if (rAbs && !isExemptRhetoric && ABSOLUTIST_REGEX.test(s.text)) {
       const m = s.text.match(ABSOLUTIST_REGEX)?.[0] ?? '绝对化措辞';
-      if (!/(严禁|禁止|绝不|切忌|不要|避免|不可)/.test(s.text)) {
+      if (!/(严禁|禁止|绝不|切忌|不要|避免|不可)/.test(s.text) && !isMathSum100(m, s.text)) {
         out.push({
           id: makeAnnotationId(rAbs.id, doc.path, s.lineStart, s.text),
           ruleId: rAbs.id,
@@ -1482,16 +1565,17 @@ export async function* inspectDocumentsStream(
     genreResult,
     annotations: deduped,
     sources: sourceEvaluations,
+    exemptedLiterarySentences: totalExemptedLiterary,
   });
 
   const { counts, verdict, verdictSummary } = computeCountsAndVerdict(deduped);
 
   // Build honest, mandatory Coverage & Blindspot declaration
   const checkedScopes: string[] = [
-    `L1 离线确定性核验：文体模态分流（${genreResult.genreLabel}${genreResult.rhetoricExemptionActive ? ' · 文学修辞已豁免' : ''}）、信源层级初评（S0–S4）、引文闭环、算术/分母自洽与文内矛盾检查（覆盖 ${parsedDocs.filter((d) => d.kind !== 'image').length} 份文本文档）`,
+    `L1 离线确定性核验：文体模态分流（${genreResult.genreLabel}${genreResult.rhetoricExemptionActive ? ' · 文学修辞已豁免' : ''}）、信源层级初评（S0–S4）、引文闭环、算术/占比/分母自洽与文内矛盾检查（覆盖 ${parsedDocs.filter((d) => d.kind !== 'image').length} 份文本文档）`,
   ];
   if (imageForensics.length > 0) {
-    checkedScopes.push(`图片二进制元数据取证（PNG/EXIF/XMP/C2PA，覆盖 ${imageForensics.length} 张图片）`);
+    checkedScopes.push(`图片二进制元数据取证（PNG/EXIF/XMP/IPTC/C2PA，覆盖 ${imageForensics.length} 张图片）`);
   }
   if (hasBaselineDocs || (options.customRedlines?.length ?? 0) > 0) {
     checkedScopes.push('高权威基准红线/黑名单反向回扫与跨文档一致性比对');
@@ -1499,7 +1583,7 @@ export async function* inspectDocumentsStream(
 
   const uncheckedBlindSpots: string[] = [];
   if (!options.verifyLive && !options.byok?.enableWebGrounding) {
-    uncheckedBlindSpots.push('未开启 L2 免费公开库联网验真：文内 DOI/参考文献/URL 仅完成离线结构与域名初评，点击「联网验真」可零 API Key 实查 Crossref/OpenAlex/arXiv 与链接存活。');
+    uncheckedBlindSpots.push('未开启 L2 免费公开库联网验真：文内 DOI/参考文献/URL 仅完成离线结构与域名初评，点击「联网验真」可零 API Key 实查 Crossref/OpenAlex/arXiv（含撤稿检测）与链接存活。');
   }
   if (!options.byok?.apiKey) {
     uncheckedBlindSpots.push('未配置 BYOK 大模型 API：未执行 L4 深层语义逻辑核查、隐性语境冲突推理与反方压力测试。');
@@ -1527,8 +1611,8 @@ export async function* inspectDocumentsStream(
   const primaryParsed = parsedDocs.find((p) => p.path === primaryInput?.path);
 
   let report: InspectionReport = {
-    schemaVersion: '0.2.0',
-    toolVersion: '0.2.0',
+    schemaVersion: '0.3.0',
+    toolVersion: '0.3.0',
     reportId: `rep_${stableHash(`${now}:${documents.map((d) => d.path).join('|')}`)}`,
     generatedAt: now,
     mode: options.mode,

@@ -356,7 +356,7 @@ export function detectProjectProfile(documents: InputDocument[]): ProfileDetecti
   }
 
   // Research dossier / anti-echo-chamber cues
-  if (/研报|调研|dossier|briefing|whitepaper|literature|survey|dataset/i.test(allPaths)) {
+  if (/研报|调研|dossier|whitepaper|literature|survey|dataset/i.test(allPaths)) {
     scores['research-dossier'] += 5;
     reasons['research-dossier'].push('文件名命中调研资料/研究档案特征');
   }
@@ -366,11 +366,11 @@ export function detectProjectProfile(documents: InputDocument[]): ProfileDetecti
   }
 
   // Executive report cues
-  if (/汇报|周报|月报|季报|报表|复盘|交付|呈报|report|pitch|proposal|deck/i.test(allPaths)) {
-    scores['executive-report'] += 5;
-    reasons['executive-report'].push('文件名命中工作汇报/经营报表/交付呈报特征');
+  if (/汇报|周报|月报|季报|报表|复盘|交付|呈报|exec|q[1-4]|briefing|report|pitch|proposal|deck/i.test(allPaths)) {
+    scores['executive-report'] += 6;
+    reasons['executive-report'].push('文件名命中工作汇报/经营报表/季度呈报特征');
   }
-  if (/(KPI|OKR|里程碑|验收|营收|毛利率|同比|环比|复盘|ROI|合计|总计|季度汇报|呈报)/i.test(sampleText)) {
+  if (/(KPI|OKR|里程碑|验收|营收|毛利率|同比|环比|复盘|ROI|合计|总计|季度汇报|呈报|签约额)/i.test(sampleText)) {
     scores['executive-report'] += 4;
     reasons['executive-report'].push('正文包含经营指标、同比环比、KPI 或验收口径');
   }

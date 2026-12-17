@@ -59,10 +59,18 @@ export function renderAuditReportMarkdown(report: InspectionReport): string {
   lines.push('> 注：依据 VeriMark 诚实度原则，本报告绝不输出伪精确百分制总分或伪造 AI 占比，所有发现严格区分「L1 确定性核验」「L2 公开库实查」「L3 写作信号」「图片元数据」与「L4 BYOK 模型推断」。');
   lines.push('');
 
-  lines.push('## 零、30 秒学霸批注总览卡（Executive Scholar Brief）');
+  lines.push('## 零、审校总览 · 30 秒透视（Editorial X-Ray）');
   lines.push('');
   lines.push(`- **一句话结论**：${report.scholarSummary.oneLineVerdict}`);
-  lines.push(`- **信源成色与回声室态势**：${report.scholarSummary.echoChamberNote}（S0 一手 ${report.scholarSummary.sourceTierCounts.S0_primary} ｜ S1 专业二手 ${report.scholarSummary.sourceTierCounts.S1_reputable_secondary} ｜ S2 具名专栏 ${report.scholarSummary.sourceTierCounts.S2_named_opinion} ｜ S3 匿名转述 ${report.scholarSummary.sourceTierCounts.S3_anonymous_echo} ｜ S4 失效/疑假 ${report.scholarSummary.sourceTierCounts.S4_broken_or_fabricated}）`);
+  lines.push(
+    `- **信源成色与回声室态势**：${report.scholarSummary.echoChamberNote}（S0 一手 ${report.scholarSummary.sourceTierCounts.S0_primary} ｜ S1 专业二手 ${report.scholarSummary.sourceTierCounts.S1_reputable_secondary} ｜ S2 具名专栏 ${report.scholarSummary.sourceTierCounts.S2_named_opinion} ｜ S3 匿名转述 ${report.scholarSummary.sourceTierCounts.S3_anonymous_echo} ｜ S4 失效/疑假 ${report.scholarSummary.sourceTierCounts.S4_broken_or_fabricated}）`
+  );
+  if (report.scholarSummary.claimGrounding) {
+    const cg = report.scholarSummary.claimGrounding;
+    lines.push(
+      `- **原子断言落地拆解（共 ${cg.totalSentences} 句）**：可核查断言 ${cg.verifiableClaims} 条（已实证/附源 ${cg.groundedClaims} ｜ 待核实 ${cg.unverifiedClaims} ｜ 冲突高危 ${cg.conflictClaims}）｜ 修辞/非事实豁免 ${cg.rhetoricExempted} 句`
+    );
+  }
   if (
     report.scholarSummary.originalThinkingAnchors.length > 0 ||
     report.scholarSummary.aiTemplateSignals.length > 0
@@ -73,7 +81,7 @@ export function renderAuditReportMarkdown(report: InspectionReport): string {
   }
   if (report.scholarSummary.probingQuestions.length > 0) {
     lines.push('');
-    lines.push('### 建议审阅追问清单（拿去就能问透对方）');
+    lines.push('### 建议审阅追问清单');
     report.scholarSummary.probingQuestions.forEach((q, idx) => {
       lines.push(`${idx + 1}. **${q.question}**${q.targetLine ? `（定位：\`${q.targetFile ?? ''}\` #L${q.targetLine}）` : ''}`);
       lines.push(`   - *追问逻辑*：${q.rationale}`);
@@ -492,7 +500,7 @@ export function renderStandaloneReportHtml(report: InspectionReport): string {
       const briefEl = document.createElement('section');
       briefEl.className = 'card';
       briefEl.innerHTML =
-        '<div class="controls"><strong>30 秒学霸批注总览卡</strong><span class="meta">' +
+        '<div class="controls"><strong>审校总览 · 30 秒透视</strong><span class="meta">' +
         esc(s.genreLabel + (s.rhetoricExemptionActive ? ' · 文学修辞豁免已启' : '')) + '</span></div>' +
         '<div style="font-size:14px;margin-bottom:8px;">' + esc(s.oneLineVerdict) + '</div>' +
         '<div class="meta" style="margin-bottom:8px;">信源成色：S0一手(' + s.sourceTierCounts.S0_primary + ') · S1专业(' + s.sourceTierCounts.S1_reputable_secondary + ') · S2专栏(' + s.sourceTierCounts.S2_named_opinion + ') · S3匿名转述(' + s.sourceTierCounts.S3_anonymous_echo + ') · S4失效/疑假(' + s.sourceTierCounts.S4_broken_or_fabricated + ') — ' + esc(s.echoChamberNote) + '</div>' +
@@ -510,7 +518,7 @@ export function renderStandaloneReportHtml(report: InspectionReport): string {
 
 /**
  * Exports a non-destructive Markdown copy of the original document interleaved with
- * inline VeriMark scholar marginalia callouts ("清北学霸学习笔记"批注版).
+ * inline VeriMark editorial marginalia callouts.
  */
 export function renderAnnotatedMarkdown(report: InspectionReport, targetFilePath?: string): string {
   const doc = report.primaryDocument;
@@ -529,7 +537,7 @@ export function renderAnnotatedMarkdown(report: InspectionReport, targetFilePath
 
   const out: string[] = [];
   const s = report.scholarSummary;
-  out.push(`> **VeriMark 学霸批注副本 · ${report.verdict}**（原件零改动）`);
+  out.push(`> **VeriMark 审校批注副本 · ${report.verdict}**（原件零改动）`);
   out.push(`> - **体裁与模板**：${s.genreLabel} ｜ ${report.profile.name}`);
   out.push(`> - **30 秒总评**：${s.oneLineVerdict}`);
   out.push(`> - **信源态势**：${s.echoChamberNote}`);

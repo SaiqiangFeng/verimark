@@ -114,7 +114,7 @@ function loadSelfCheckDocs(): {
   workspaceFiles: string[];
   knownCommands: string[];
 } {
-  const candidates = ['README.md', 'docs/SPEC-v0.1.md', 'docs/SPEC-v0.2.md', 'docs/PRINCIPLES.md'];
+  const candidates = ['README.md', 'docs/SPEC-v0.1.md', 'docs/SPEC-v0.2.md', 'docs/SPEC-v0.3.md', 'docs/PRINCIPLES.md'];
   const documents: Array<Record<string, unknown>> = [];
   for (const rel of candidates) {
     const full = path.join(REPO_ROOT, rel);
@@ -167,7 +167,7 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
       }
 
       if (req.method === 'GET' && reqUrl.pathname === '/api/health') {
-        sendJson(res, 200, { ok: true, version: '0.2.0' });
+        sendJson(res, 200, { ok: true, version: '0.3.0' });
         return;
       }
 
@@ -180,48 +180,48 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
         const samples = [
           {
             id: 'sample-student-homework',
-            name: '🎓 教授审学生课题作业（真假 DOI + 孤立引文 + 思考含金量）',
-            description: '示范引文闭环检验、AI 模板套话 vs 自主思考锚点对照及教授口试追问清单',
+            name: '教授审学生作业 · 引文闭环与思考锚点',
+            description: '引文实查、AI 模板套话 vs 自主思考锚点对照及口试追问清单',
             mode: 'lite',
             profileId: 'academic-homework',
             documents: await serializeSampleDocs(path.join(REPO_ROOT, 'examples/sample-student-homework')),
           },
           {
             id: 'sample-executive-deck',
-            name: '📊 高管审季度呈报（表格算术不平 + 缺分母 + 进度注水）',
-            description: '示范 30 秒高管决策眉批、分项加总硬验算、+320% 缺基数陷阱与 Top 3 会上灵魂拷问',
+            name: '高管审季度呈报 · 算术核验与口径预警',
+            description: '30 秒高管决策眉批、表格加总与占比硬验算、缺基数陷阱与 Top 3 关键追问',
             mode: 'lite',
             profileId: 'executive-report',
             documents: await serializeSampleDocs(path.join(REPO_ROOT, 'examples/sample-executive-deck')),
           },
           {
             id: 'sample-research-dossier',
-            name: '🔬 科研员反回声室资料（S0 一手源 vs S3 匿名转述 + 缺样本量）',
-            description: '示范信源 S0–S4 层级评级、AI 幻觉二次传播回声预警与统计口径缺项检查',
+            name: '科研资料核验 · 信源评级与反回声室',
+            description: '信源 S0–S4 溯源金字塔、二次转述回声预警与统计口径缺项检查',
             mode: 'lite',
             profileId: 'research-dossier',
             documents: await serializeSampleDocs(path.join(REPO_ROOT, 'examples/sample-research-dossier')),
           },
           {
             id: 'sample-web-article',
-            name: '📰 网页散文与评论（文学修辞自动豁免 + 硬事实精准核验）',
-            description: '示范如何保护比喻/抒情/心理描写不被误报，同时精准揪出穿插其中的无源数据与网传回声',
+            name: '评论与散文 · 文学修辞豁免与硬事实核验',
+            description: '保护比喻、抒情与心理描写不被误报，精准标出穿插其中的无源数据与网传回声',
             mode: 'lite',
             profileId: 'article-essay',
             documents: await serializeSampleDocs(path.join(REPO_ROOT, 'examples/sample-web-article')),
           },
           {
             id: 'sample-aigc',
-            name: '🎬 AIGC 短片设定一致性 + 图片元数据取证（Full 示例）',
-            description: '含基准黑名单母本、分镜表、跨文件资产 ID 冲突及真实 PNG/EXIF 测试图',
+            name: 'AIGC 短片全工程 · 跨文件一致性与图片取证',
+            description: '基准红线母本、分镜表、跨文件资产 ID 冲突及真实 PNG/EXIF/C2PA 图片取证',
             mode: 'full',
             profileId: 'aigc-creative',
             documents: await serializeSampleDocs(path.join(REPO_ROOT, 'examples/sample-aigc')),
           },
           {
             id: 'self-check',
-            name: '🛠️ VeriMark 仓库自身交付自检（Dogfooding）',
-            description: '对照 docs/SPEC-v0.1.md、docs/SPEC-v0.2.md 与 docs/PRINCIPLES.md 反向审查 README.md 与源码',
+            name: 'VeriMark 仓库交付自检（Dogfooding）',
+            description: '对照 SPEC-v0.1 / v0.2 / v0.3 与 PRINCIPLES.md 反向核验 README 与源码落地',
             mode: 'full',
             profileId: 'software-delivery',
             ...loadSelfCheckDocs(),

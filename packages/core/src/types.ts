@@ -80,6 +80,13 @@ export interface ImageRegionAnchor {
   h: number;
 }
 
+export interface W3cTextQuoteSelector {
+  type: 'TextQuoteSelector';
+  exact: string;
+  prefix?: string;
+  suffix?: string;
+}
+
 export interface TextAnchor {
   anchorId: string;
   filePath: string;
@@ -91,6 +98,7 @@ export interface TextAnchor {
   prefix: string;
   exactQuote: string;
   suffix: string;
+  w3cSelector?: W3cTextQuoteSelector;
   pageNumber?: number;
   imageRegion?: ImageRegionAnchor;
 }
@@ -115,6 +123,8 @@ export interface ResearchQueryItem {
   query: string;
   url: string;
   sourceHint: string;
+  /** SIFT verification methodology stage (Mike Caulfield). */
+  siftStep?: 'investigate_source' | 'find_coverage' | 'trace_original';
 }
 
 export interface RewriteOption {
@@ -136,7 +146,7 @@ export interface AnnotationItem {
   id: string;
   ruleId: string;
   title: string;
-  /** Concise 1-line "学霸眉批" rendered alongside the source text. */
+  /** Concise 1-line editorial margin note rendered alongside the source text. */
   marginNote?: string;
   status: ClaimStatus;
   severity: Severity;
@@ -168,6 +178,7 @@ export interface SourceEvaluation {
   publishedAt?: string;
   httpStatus?: number;
   verifiedLive: boolean;
+  retracted?: boolean;
   echoRisk: 'low' | 'medium' | 'high';
   rationale: string;
   line?: number;
@@ -183,6 +194,15 @@ export interface ProbingQuestion {
   rationale: string;
 }
 
+export interface ClaimGroundingBreakdown {
+  totalSentences: number;
+  verifiableClaims: number;
+  groundedClaims: number;
+  unverifiedClaims: number;
+  conflictClaims: number;
+  rhetoricExempted: number;
+}
+
 export interface ScholarSummary {
   genre: DocumentGenre;
   genreLabel: string;
@@ -192,6 +212,7 @@ export interface ScholarSummary {
   echoChamberRisk: 'low' | 'elevated' | 'high';
   echoChamberNote: string;
   oneLineVerdict: string;
+  claimGrounding: ClaimGroundingBreakdown;
   topMarginalia: Array<{
     annotationId: string;
     filePath: string;
@@ -352,6 +373,10 @@ export interface ImageForensicResult {
   cameraModel?: string;
   software?: string;
   dateTime?: string;
+  /** IPTC DigitalSourceType URI (e.g. trainedAlgorithmicMedia, digitalCapture). */
+  digitalSourceType?: string;
+  /** Claim generator / signer extracted from C2PA JUMBF metadata box. */
+  c2paClaimGenerator?: string;
   rawMetadata: Record<string, string>;
   notes: string[];
 }
@@ -384,8 +409,8 @@ export interface ReportCounts {
 }
 
 export interface InspectionReport {
-  schemaVersion: '0.2.0';
-  toolVersion: '0.2.0';
+  schemaVersion: '0.3.0';
+  toolVersion: '0.3.0';
   reportId: string;
   generatedAt: string;
   mode: AuditMode;

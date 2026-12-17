@@ -155,11 +155,35 @@ function parseTiffExif(tiff: Uint8Array): Record<string, string> {
   return out;
 }
 
+function extractC2paClaimGenerator(boxBytes: Uint8Array): string | undefined {
+  const text = textDecoderLatin1.decode(boxBytes.subarray(0, Math.min(boxBytes.length, 32768)));
+  const m =
+    text.match(/claim_generator[\x00-\x20"'=:]{1,8}([A-Za-z0-9_.\-\/ ]{3,64})/) ??
+    text.match(/(Adobe Photoshop[^"\x00]{0,32}|Adobe Firefly[^"\x00]{0,32}|OpenAI[^"\x00]{0,32}|Google[^"\x00]{0,32}|Leica[^"\x00]{0,32}|Sony[^"\x00]{0,32}|Truepic[^"\x00]{0,32}|c2pa-rs[^"\x00]{0,24})/i);
+  return m?.[1]?.trim();
+}
+
 function inspectXmpText(xmp: string, result: ImageForensicResult): void {
   result.rawMetadata['XMP'] = xmp.slice(0, 1200);
-  if (/c2pa|contentcredentials|jumbf|trainedAlgorithmicMedia/i.test(xmp)) {
+
+  // IPTC DigitalSourceType standard (cv.iptc.org/newscodes/digitalsourcetype/...)
+  const dstMatch = xmp.match(
+    /(?:DigitalSourceType[^>]*>|digitalsourcetype\/)(trainedAlgorithmicMedia|compositeWithTrainedAlgorithmicMedia|trainedAlgorithmicData|digitalCapture|compositeCapture|algorithmicMedia|virtualRecording)/i
+  );
+  if (dstMatch) {
+    result.digitalSourceType = dstMatch[1];
+    result.rawMetadata['IPTC:DigitalSourceType'] = dstMatch[1];
+    if (/trainedAlgorithmic|algorithmicMedia/i.test(dstMatch[1])) {
+      result.provenanceStatus = result.provenanceStatus === 'c2pa_found' ? 'c2pa_found' : 'ai_metadata_found';
+      result.notes.push(`XMP 中检出 IPTC 标准声明 DigitalSourceType=${dstMatch[1]}（实证 AI 算法生成/合成媒体）。`);
+    } else if (/digitalCapture/i.test(dstMatch[1])) {
+      result.notes.push(`XMP 中检出 IPTC 标准声明 DigitalSourceType=${dstMatch[1]}（实拍数字采集标记）。`);
+    }
+  }
+
+  if (/c2pa|contentcredentials|jumbf/i.test(xmp)) {
     result.provenanceStatus = 'c2pa_found';
-    result.notes.push('XMP 中检测到 C2PA / trainedAlgorithmicMedia 内容凭证标记。');
+    result.notes.push('XMP 中检测到 C2PA Content Credentials 内容凭证标记。');
   }
   const creatorTool = xmp.match(/<(?:xmp:CreatorTool|tiff:Software)>([^<]+)<\/(?:xmp:CreatorTool|tiff:Software)>/i);
   if (creatorTool) {
@@ -226,8 +250,15 @@ function inspectPng(bytes: Uint8Array, result: ImageForensicResult): void {
       }
     } else if (type === 'caBX') {
       result.provenanceStatus = 'c2pa_found';
-      result.rawMetadata['caBX'] = `C2PA JUMBF box (${len} bytes)`;
-      result.notes.push('PNG 中检测到 C2PA 内容凭证块（caBX）。');
+      const claimGen = extractC2paClaimGenerator(bytes.subarray(dataStart, dataEnd));
+      if (claimGen) {
+        result.c2paClaimGenerator = claimGen;
+        result.generator = result.generator ?? claimGen;
+      }
+      result.rawMetadata['caBX'] = `C2PA JUMBF box (${len} bytes)${claimGen ? ` · generator=${claimGen}` : ''}`;
+      result.notes.push(
+        `PNG 中检测到 C2PA 内容凭证块（caBX${claimGen ? `，签发方：${claimGen}` : ''}；注：离线模式读取凭证声明元数据，未执行联网 CA 根证书链验签）。`
+      );
     } else if (type === 'eXIf') {
       const exifTags = parseTiffExif(bytes.subarray(dataStart, dataEnd));
       Object.assign(result.rawMetadata, exifTags);
