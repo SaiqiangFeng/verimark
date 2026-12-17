@@ -1,0 +1,10 @@
+{
+  "id": "patch_note_mxr8hzuf",
+  "type": "note",
+  "targetFile": "packages/extension/manifest.json",
+  "summary": "Chrome MV3 插件原型加载说明",
+  "content": "Chrome Manifest V3 插件原型在执行 npm run build 后生成至 packages/extension/dist/，可通过 chrome://extensions 开启开发者模式后「加载已解压的扩展程序」直接体验网页实时 Shadow DOM 标注。",
+  "appliesToDownstream": true,
+  "confirmedByHuman": true,
+  "createdAt": "2026-12-17T07:24:50.487Z"
+}

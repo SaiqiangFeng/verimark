@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "VeriMark — 实时网页真实性标注",
+  "version": "0.1.0",
+  "description": "在任意网页上实时增加真实性视觉批注、索引抽屉、可展开考据线索与安全改写建议（支持零 API 离线确定性模式与 BYOK 增强）。",
+  "permissions": ["activeTab", "storage", "scripting"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "VeriMark 真实性标注"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  }
+}

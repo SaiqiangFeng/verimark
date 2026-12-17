@@ -1,0 +1,10 @@
+{
+  "id": "patch_risk_mxr8hy3f",
+  "type": "risk",
+  "targetFile": "README.md",
+  "summary": "V0.1 文本格式边界声明",
+  "content": "V0.1 离线引擎已原生支持 Markdown、纯文本、HTML 网页、CSV 表格与常见图片二进制取证；Word（.docx）、复杂排版 PDF 与扫描件 OCR 计划在后续版本补齐。",
+  "appliesToDownstream": true,
+  "confirmedByHuman": true,
+  "createdAt": "2026-12-17T07:24:48.219Z"
+}

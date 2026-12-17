@@ -1,0 +1,14 @@
+{
+  "name": "@verimark/cli",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "verimark": "./dist/index.js"
+  },
+  "dependencies": {
+    "@verimark/core": "*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  }
+}

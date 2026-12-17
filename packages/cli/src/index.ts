@@ -1,0 +1,342 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  createPatchFromAnnotation,
+  enrichReportWithByok,
+  inspectDocuments,
+  type AuditMode,
+  type ByokConfig,
+  type ByokProvider,
+  type InspectionReport,
+  type PatchType,
+  type ProfileId,
+} from '@verimark/core';
+import {
+  loadExistingPatches,
+  loadTargetDocuments,
+  walkWorkspacePaths,
+  writeExoskeletonPackage,
+} from './fs-loader.js';
+import { startStudioServer } from './server.js';
+
+const KNOWN_COMMANDS = ['inspect', 'studio', 'patch', 'self-check'];
+
+function printHelp(): void {
+  console.log(`
+VeriMark v0.1.0 — 实时真实性标注、可展开考据与非破坏性外骨骼检查工具
+
+用法:
+  verimark inspect <文件或目录> [选项]    检查单份文档/图片或整个项目目录并导出 .verimark/
+  verimark studio [--port 4173]           启动本地交互式 Web 工作台（支持 Lite / Full 模式切换）
+  verimark patch <list|add> [选项]        查看或向 .verimark/ 挂载非破坏性外骨骼补丁
+  verimark self-check [--out .verimark]   以本仓库 SPEC 与 PRINCIPLES 为基准执行自身交付自检
+
+inspect 常用选项:
+  --mode <lite|full>          审查模式（默认：单文件 lite，目录/带基准 full）
+  --profile <auto|id>         审查模板（auto / article-essay / academic-homework / executive-report / aigc-creative / software-delivery / custom）
+  --baseline <路径>           附加高权威基准文件或目录（可多次指定）
+  --redline <禁用词>          附加自定义红线禁用词（可多次指定）
+  --disable <ruleId>          关闭指定检查规则（可多次指定）
+  --out <目录>                外骨骼配件包输出目录（默认 .verimark）
+  --byok                      启用 BYOK 语义深度审查（从环境变量读取 API Key，绝不写入账本）
+
+BYOK 环境变量（仅驻留内存，严禁提交到仓库）:
+  VERIMARK_PROVIDER           openai-compatible | gemini | anthropic | ollama
+  VERIMARK_API_KEY            或 OPENAI_API_KEY / GEMINI_API_KEY / ANTHROPIC_API_KEY
+  VERIMARK_MODEL              如 gpt-4o-mini / gemini-2.5-flash / claude-3-5-sonnet-latest
+  VERIMARK_BASE_URL           可选自定义端点
+`);
+}
+
+function resolveEnvByok(): ByokConfig | undefined {
+  const provider = (process.env.VERIMARK_PROVIDER as ByokProvider | undefined) ??
+    (process.env.GEMINI_API_KEY
+      ? 'gemini'
+      : process.env.ANTHROPIC_API_KEY
+        ? 'anthropic'
+        : 'openai-compatible');
+
+  const apiKey =
+    process.env.VERIMARK_API_KEY ??
+    (provider === 'gemini'
+      ? process.env.GEMINI_API_KEY
+      : provider === 'anthropic'
+        ? process.env.ANTHROPIC_API_KEY
+        : process.env.OPENAI_API_KEY) ??
+    (provider === 'ollama' ? 'ollama-local' : '');
+
+  if (!apiKey) return undefined;
+  const defaultModel =
+    provider === 'gemini'
+      ? 'gemini-2.5-flash'
+      : provider === 'anthropic'
+        ? 'claude-3-5-sonnet-latest'
+        : provider === 'ollama'
+          ? 'qwen2.5:7b'
+          : 'gpt-4o-mini';
+
+  return {
+    provider,
+    apiKey,
+    model: process.env.VERIMARK_MODEL ?? defaultModel,
+    baseUrl: process.env.VERIMARK_BASE_URL,
+    enableWebGrounding: process.env.VERIMARK_WEB_GROUNDING === '1',
+  };
+}
+
+function parseFlags(args: string[]): {
+  positional: string[];
+  single: Record<string, string>;
+  multi: Record<string, string[]>;
+  bools: Set<string>;
+} {
+  const positional: string[] = [];
+  const single: Record<string, string> = {};
+  const multi: Record<string, string[]> = {};
+  const bools = new Set<string>();
+  const multiFlags = new Set(['baseline', 'redline', 'disable']);
+  const boolFlags = new Set(['byok', 'help', 'h', 'confirm']);
+
+  for (let i = 0; i < args.length; i++) {
+    const token = args[i];
+    if (!token.startsWith('-')) {
+      positional.push(token);
+      continue;
+    }
+    const key = token.replace(/^--?/, '');
+    if (boolFlags.has(key)) {
+      bools.add(key);
+      continue;
+    }
+    const next = args[i + 1];
+    if (next && !next.startsWith('-')) {
+      if (multiFlags.has(key)) {
+        multi[key] = [...(multi[key] ?? []), next];
+      } else {
+        single[key] = next;
+      }
+      i++;
+    } else {
+      bools.add(key);
+    }
+  }
+  return { positional, single, multi, bools };
+}
+
+function printSummary(report: InspectionReport, outDir: string): void {
+  const badge =
+    report.verdict === 'PASS'
+      ? '✅ PASS'
+      : report.verdict === 'FAIL'
+        ? '🛑 FAIL'
+        : '⚠️  NEEDS_HUMAN';
+
+  console.log('');
+  console.log(`VeriMark 审查完成 · ${badge}`);
+  console.log(`模式: ${report.mode.toUpperCase()} | 模板: ${report.profile.name} (${report.profile.id})`);
+  console.log(`摘要: ${report.verdictSummary}`);
+  console.log(
+    `五类统计: 已实证 ${report.counts.verified} | 缺出处 ${report.counts.unverified} | 冲突高危 ${report.counts.conflict} | 推断观点 ${report.counts.inference} | 未明/盲区 ${report.counts.unknown}`
+  );
+  if (report.imageForensics.length > 0) {
+    console.log(`图片取证: 共检查 ${report.imageForensics.length} 张图片`);
+    for (const img of report.imageForensics) {
+      console.log(`  - ${img.filePath}: ${img.provenanceStatus}${img.generator ? ` (${img.generator})` : ''}`);
+    }
+  }
+
+  const topFindings = report.annotations
+    .filter((a) => a.status !== 'verified')
+    .slice(0, 8);
+  if (topFindings.length > 0) {
+    console.log('');
+    console.log('重点发现（前 8 条）:');
+    for (const a of topFindings) {
+      console.log(
+        `  [${a.status.toUpperCase()} · ${a.severity}] ${a.anchor.filePath}#L${a.anchor.lineStart} — ${a.title}`
+      );
+    }
+  }
+
+  console.log('');
+  console.log('审查盲区声明:');
+  for (const b of report.coverage.uncheckedBlindSpots) {
+    console.log(`  • ${b}`);
+  }
+  console.log('');
+  console.log(`已生成非破坏性外骨骼交付包: ${outDir}/`);
+  console.log(`  - ${path.join(outDir, 'audit-report.md')}`);
+  console.log(`  - ${path.join(outDir, 'report.html')}  (离线双击可交互查看)`);
+  console.log(`  - ${path.join(outDir, 'effective-overrides.md')}`);
+  console.log(`  - ${path.join(outDir, 'human-signoff.md')}`);
+  console.log('');
+}
+
+async function cmdInspect(args: string[]): Promise<void> {
+  const { positional, single, multi, bools } = parseFlags(args);
+  const target = positional[0];
+  if (!target || bools.has('help') || bools.has('h')) {
+    printHelp();
+    return;
+  }
+
+  const baselines = multi.baseline ?? [];
+  const { documents, baseDir } = loadTargetDocuments(target, baselines);
+  const isDir = fs.statSync(path.resolve(target)).isDirectory();
+  const mode: AuditMode =
+    (single.mode as AuditMode | undefined) ?? (isDir || baselines.length > 0 ? 'full' : 'lite');
+  const outDir = path.resolve(single.out ?? path.join(baseDir, '.verimark'));
+  const existingPatches = loadExistingPatches(outDir);
+
+  let report = await inspectDocuments(documents, {
+    mode,
+    profileId: (single.profile as ProfileId | 'auto' | undefined) ?? 'auto',
+    disabledRuleIds: multi.disable ?? [],
+    customRedlines: multi.redline ?? [],
+    existingPatches,
+    workspaceFiles: isDir ? walkWorkspacePaths(path.resolve(target)) : undefined,
+  });
+
+  if (bools.has('byok')) {
+    const byok = resolveEnvByok();
+    if (!byok) {
+      console.error('提示：已指定 --byok，但未检测到 VERIMARK_API_KEY / OPENAI_API_KEY / GEMINI_API_KEY，已降级为纯离线确定性模式。');
+    } else {
+      console.log(`正在调用 BYOK 模型 (${byok.provider}/${byok.model}) 执行语义交叉审查...`);
+      report = await enrichReportWithByok(report, documents, byok);
+    }
+  }
+
+  writeExoskeletonPackage(outDir, report);
+  printSummary(report, outDir);
+}
+
+async function cmdSelfCheck(args: string[]): Promise<void> {
+  const { single, bools } = parseFlags(args);
+  const cwd = path.resolve(single.dir ?? process.cwd());
+  const outDir = path.resolve(single.out ?? path.join(cwd, '.verimark'));
+
+  const readmePath = path.join(cwd, 'README.md');
+  const specPath = path.join(cwd, 'docs/SPEC-v0.1.md');
+  const principlesPath = path.join(cwd, 'docs/PRINCIPLES.md');
+
+  const baselines = [specPath, principlesPath].filter((p) => fs.existsSync(p));
+  if (!fs.existsSync(readmePath)) {
+    console.error(`错误：在 ${cwd} 中未找到 README.md，无法执行自身交付检查。`);
+    process.exit(1);
+  }
+
+  const { documents } = loadTargetDocuments(readmePath, baselines);
+  const existingPatches = loadExistingPatches(outDir);
+
+  let report = await inspectDocuments(documents, {
+    mode: 'full',
+    profileId: 'software-delivery',
+    existingPatches,
+    workspaceFiles: walkWorkspacePaths(cwd),
+    knownCommands: KNOWN_COMMANDS,
+  });
+
+  if (bools.has('byok')) {
+    const byok = resolveEnvByok();
+    if (byok) {
+      report = await enrichReportWithByok(report, documents, byok);
+    }
+  }
+
+  writeExoskeletonPackage(outDir, report);
+  printSummary(report, outDir);
+}
+
+async function cmdPatch(args: string[]): Promise<void> {
+  const sub = args[0] ?? 'list';
+  const { single, bools } = parseFlags(args.slice(1));
+  const outDir = path.resolve(single.dir ?? '.verimark');
+  const reportPath = path.join(outDir, 'report.json');
+
+  if (sub === 'list') {
+    const patches = loadExistingPatches(outDir);
+    if (patches.length === 0) {
+      console.log(`在 ${outDir}/patches 中暂无外骨骼补丁。`);
+      return;
+    }
+    for (const p of patches) {
+      console.log(`- ${p.id} [${p.type}] (${p.confirmedByHuman ? '已确认' : '待确认'}) ${p.targetFile}: ${p.summary}`);
+    }
+    return;
+  }
+
+  if (sub === 'add') {
+    if (!fs.existsSync(reportPath)) {
+      console.error(`未找到 ${reportPath}，请先运行 verimark inspect 或 verimark self-check。`);
+      process.exit(1);
+    }
+    const report = JSON.parse(fs.readFileSync(reportPath, 'utf-8')) as InspectionReport;
+    const type = (single.type as PatchType) ?? 'note';
+    const content = single.content ?? '';
+    const summary = single.summary ?? `人工挂载${type}补丁`;
+    const targetFile = single.file ?? report.primaryDocument?.path ?? 'project';
+    const targetAnn = single.annotation
+      ? report.annotations.find((a) => a.id === single.annotation)
+      : undefined;
+
+    const patch = targetAnn
+      ? createPatchFromAnnotation(targetAnn, type, content, {
+          summary,
+          confirmedByHuman: bools.has('confirm'),
+        })
+      : {
+          id: `patch_${type}_${Date.now().toString(36)}`,
+          type,
+          targetFile,
+          summary,
+          content,
+          appliesToDownstream: true,
+          confirmedByHuman: bools.has('confirm'),
+          createdAt: new Date().toISOString(),
+        };
+
+    if (targetAnn) targetAnn.patchId = patch.id;
+    report.patches.push(patch);
+    writeExoskeletonPackage(outDir, report);
+    console.log(`已挂载非破坏性外骨骼补丁: ${patch.id}`);
+    return;
+  }
+
+  printHelp();
+}
+
+async function cmdStudio(args: string[]): Promise<void> {
+  const { single } = parseFlags(args);
+  const port = Number(single.port ?? 4173);
+  startStudioServer({ port });
+  console.log(`VeriMark Studio 已启动：http://127.0.0.1:${port}`);
+  console.log('支持 Lite（轻量即用）/ Full（满载工程）双模式切换、实时标注、图片二进制取证与外骨骼补丁导出。');
+}
+
+async function main(): Promise<void> {
+  const [cmd, ...rest] = process.argv.slice(2);
+  if (!cmd || cmd === '--help' || cmd === '-h') {
+    printHelp();
+    return;
+  }
+  if (cmd === 'inspect') {
+    await cmdInspect(rest);
+  } else if (cmd === 'self-check') {
+    await cmdSelfCheck(rest);
+  } else if (cmd === 'patch') {
+    await cmdPatch(rest);
+  } else if (cmd === 'studio') {
+    await cmdStudio(rest);
+  } else {
+    console.error(`未知命令: ${cmd}`);
+    printHelp();
+    process.exit(1);
+  }
+}
+
+main().catch((err) => {
+  console.error(err instanceof Error ? err.message : err);
+  process.exit(1);
+});

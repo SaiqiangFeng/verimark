@@ -1,0 +1,11 @@
+{
+  "name": "@verimark/extension",
+  "version": "0.1.0",
+  "type": "module",
+  "dependencies": {
+    "@verimark/core": "*"
+  },
+  "scripts": {
+    "build": "node build.mjs"
+  }
+}

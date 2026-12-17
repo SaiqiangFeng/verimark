@@ -1,0 +1,5 @@
+shot_id,scene,asset_ref,frame_file,status
+SHOT-01,秋夜渡口远景,X-PROP-01,frames/shot-01-ai-gen.png,已完成
+SHOT-02,渡工近景,CHAR-S1E1-01,frames/shot-02-stripped.png,已完成
+SHOT-03,石阶实景参考,ENV-01,frames/shot-03-camera.jpg,已完成
+SHOT-05,渡船离岸尾镜,X-PROP-01,frames/shot-05-missing.png,已完成

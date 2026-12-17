@@ -1,0 +1,12 @@
+{
+  "name": "@verimark/web",
+  "version": "0.1.0",
+  "type": "module",
+  "dependencies": {
+    "@verimark/core": "*"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  }
+}

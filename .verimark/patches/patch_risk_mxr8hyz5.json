@@ -1,0 +1,10 @@
+{
+  "id": "patch_risk_mxr8hyz5",
+  "type": "risk",
+  "targetFile": "packages/core/src/image-forensics.ts",
+  "summary": "V0.1 图片审图边界说明",
+  "content": "纯离线模式仅提取并核验图片二进制元数据（PNG tEXt/iTXt/zTXt、JPEG EXIF/XMP/C2PA、WebP），不执行像素级视觉语义审图；当元数据已被社交平台清洗时，系统诚实标记为来源未明（unknown）而非臆造 AI 比例。",
+  "appliesToDownstream": true,
+  "confirmedByHuman": true,
+  "createdAt": "2026-12-17T07:24:49.361Z"
+}

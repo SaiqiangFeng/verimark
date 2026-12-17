@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>VeriMark 插件</title>
+  <style>
+    body { width: 290px; margin: 0; padding: 14px; font-family: -apple-system, BlinkMacSystemFont, "Noto Sans SC", sans-serif; background: #f6f3ec; color: #191c21; font-size: 13px; }
+    h1 { margin: 0 0 4px; font-size: 16px; }
+    .muted { color: #646b77; font-size: 12px; margin-bottom: 12px; }
+    label { display: block; font-size: 12px; font-weight: 600; margin: 8px 0 4px; }
+    select { width: 100%; padding: 6px 8px; border: 1px solid #cfc8ba; border-radius: 6px; background: #fff; }
+    .row { display: flex; gap: 8px; margin-top: 12px; }
+    button { flex: 1; padding: 8px 10px; border-radius: 6px; border: 1px solid #cfc8ba; background: #fff; cursor: pointer; font-weight: 600; }
+    button.primary { background: #1f4e5f; border-color: #1f4e5f; color: #fff; }
+    #status { margin-top: 10px; font-size: 12px; color: #4c535f; }
+  </style>
+</head>
+<body>
+  <h1>VeriMark</h1>
+  <div class="muted">实时给当前网页叠加真实性标注与索引</div>
+  <label for="mode">模式</label>
+  <select id="mode">
+    <option value="lite">Lite 轻量初始版</option>
+    <option value="full">Full 满载专业版</option>
+  </select>
+  <label for="profile">审查模板</label>
+  <select id="profile">
+    <option value="auto">自动适配</option>
+    <option value="article-essay">文章与网页阅览</option>
+    <option value="academic-homework">学术论文与作业</option>
+    <option value="executive-report">工作汇报与呈报</option>
+    <option value="aigc-creative">AIGC 创作与考据</option>
+    <option value="software-delivery">软件与开源交付</option>
+  </select>
+  <div class="row">
+    <button class="primary" id="btnRun">开启网页标注</button>
+    <button id="btnClear">清除</button>
+  </div>
+  <div id="status"></div>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

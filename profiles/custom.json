@@ -1,0 +1,116 @@
+{
+  "id": "custom",
+  "name": "自由定制模式",
+  "tagline": "完全由你自主勾选规则、编写红线词与自然语言审查指令",
+  "description": "启用核心基础校验作为起点，所有规则开关与严苛度均由用户按需自由搭配。",
+  "detectionHints": [
+    "手动指定"
+  ],
+  "rules": [
+    {
+      "id": "rule:verified-citations",
+      "name": "已绑定出处与可核验依据",
+      "description": "识别已附带明确链接、文献卷次、脚注或基准对应的陈述，标记为已实证（Verified）。",
+      "category": "citation",
+      "defaultSeverity": "info",
+      "enabled": true,
+      "minMode": "lite"
+    },
+    {
+      "id": "rule:unverified-dates-stats",
+      "name": "无出处硬断言（年代 / 精确数据 / 百分比）",
+      "description": "捕捉包含具体年份、精确统计数字、金额或百分比却缺少来源引用的陈述句。",
+      "category": "citation",
+      "defaultSeverity": "medium",
+      "enabled": true,
+      "minMode": "lite",
+      "llmInstruction": "重点核查具体年份、数字指标、历史纪年是否存在来源缺失或明显事实错误。"
+    },
+    {
+      "id": "rule:unverified-quotes-citations",
+      "name": "悬空引文与泛化出处（“据史料 / 研究表明”）",
+      "description": "捕捉直接引号引文或声称“《某书》记载/研究表明”但未给出卷次、作者年份或链接的表达。",
+      "category": "citation",
+      "defaultSeverity": "high",
+      "enabled": true,
+      "minMode": "lite",
+      "llmInstruction": "核查所有引号引文与“某书/某研究指出”是否可能为编造、截断或张冠李戴。"
+    },
+    {
+      "id": "rule:absolutist-exaggeration",
+      "name": "绝对化与过度夸大措辞",
+      "description": "捕捉“100%”“全部完成”“零误差”“唯一”“绝无仅有”“彻底解决”等高风险绝对断言。",
+      "category": "epistemic",
+      "defaultSeverity": "medium",
+      "enabled": true,
+      "minMode": "lite",
+      "llmInstruction": "检查是否存在把未完成写成已完成、把局部成果夸大成整体结论、或过度乐观的陈述。"
+    },
+    {
+      "id": "rule:mind-reading-inference",
+      "name": "心理臆断（读心术）与主观拔高",
+      "description": "区隔客观事实与心理揣测（“他心里清楚”“生怕”“其实以为”）及说教式总结腔，防止将推断当事实。",
+      "category": "epistemic",
+      "defaultSeverity": "medium",
+      "enabled": true,
+      "minMode": "lite",
+      "llmInstruction": "区分客观事实陈述与心理推断/观点评价，指出把推断伪装成事实的句子。"
+    },
+    {
+      "id": "rule:internal-consistency",
+      "name": "文内自洽校验（前后年龄 / 年份 / 数值冲突）",
+      "description": "比对同一文档不同位置对同一实体/指标给出的数字、年龄或时间，揪出前后打架。",
+      "category": "consistency",
+      "defaultSeverity": "high",
+      "enabled": true,
+      "minMode": "lite"
+    },
+    {
+      "id": "rule:image-metadata-audit",
+      "name": "图片二进制元数据取证（PNG / EXIF / XMP / C2PA）",
+      "description": "解析图片真实二进制头与文本块，识别 SD/ComfyUI 生成参数、相机 EXIF 或 C2PA 凭证，无元数据时诚实标记未明。",
+      "category": "provenance",
+      "defaultSeverity": "info",
+      "enabled": true,
+      "minMode": "lite"
+    },
+    {
+      "id": "rule:baseline-blacklist-scan",
+      "name": "基准红线与禁令反向回扫",
+      "description": "从附带的基准文档/红线规范中抽取“严禁/禁用/MUST NOT”约束，反向扫描交付物正文与图片 Prompt 元数据。",
+      "category": "baseline",
+      "defaultSeverity": "blocker",
+      "enabled": true,
+      "minMode": "full",
+      "llmInstruction": "严格对照基准文档中的设定、范围与禁令，找出交付物中所有违背母本或遗留旧设定的细节。"
+    },
+    {
+      "id": "rule:asset-id-consistency",
+      "name": "跨文档资产 ID 与表格坐标一致性",
+      "description": "校验跨文件资产编号（如 PROP/CHAR/REQ）是否分裂或交叉，以及 CSV 与 Markdown 表格同一主键的字段是否矛盾。",
+      "category": "consistency",
+      "defaultSeverity": "high",
+      "enabled": true,
+      "minMode": "full"
+    },
+    {
+      "id": "rule:missing-refs-blindspots",
+      "name": "悬空文件引用与审查盲区探测",
+      "description": "探测文中提及但当前审查包中缺失的附件、图片或参考文档，自动写入盲区声明与缺口列表。",
+      "category": "delivery",
+      "defaultSeverity": "medium",
+      "enabled": true,
+      "minMode": "full"
+    },
+    {
+      "id": "rule:claim-vs-code-check",
+      "name": "规格要求与交付宣称对齐检查（汇报/README 反向审查）",
+      "description": "对照基准规格条目、实际代码文件与测试清单，核查对外汇报或 README 是否存在未实现的过度宣称。",
+      "category": "delivery",
+      "defaultSeverity": "high",
+      "enabled": false,
+      "minMode": "full",
+      "llmInstruction": "以严苛审阅者视角核对 README/汇报稿的每项能力宣称是否都有真实材料或代码支撑。"
+    }
+  ]
+}
