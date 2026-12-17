@@ -53,19 +53,42 @@ export function renderAuditReportMarkdown(report: InspectionReport): string {
   lines.push(`- **生成时间**：${report.generatedAt}`);
   lines.push(`- **审查模式**：\`${report.mode}\` ｜ **适配模板**：${report.profile.name}（\`${report.profile.id}\`${report.profile.autoDetected ? ' · 自动推荐' : ' · 手动指定'}）`);
   lines.push(`- **整体三态裁决**：**\`${report.verdict}\`**`);
+  lines.push(`- **体裁与豁免**：${report.scholarSummary.genreLabel}${report.scholarSummary.rhetoricExemptionActive ? `（已启用文学修辞豁免 · 豁免 ${report.coverage.exemptedLiterarySentences} 句）` : '（严格事实核验）'}`);
   lines.push(`- **裁决摘要**：${report.verdictSummary}`);
   lines.push('');
-  lines.push('> 注：依据 VeriMark 诚实度原则，本报告绝不输出伪精确百分制总分，所有发现严格区分「确定性规则实证」「图片元数据」与「BYOK 模型推断」。');
+  lines.push('> 注：依据 VeriMark 诚实度原则，本报告绝不输出伪精确百分制总分或伪造 AI 占比，所有发现严格区分「L1 确定性核验」「L2 公开库实查」「L3 写作信号」「图片元数据」与「L4 BYOK 模型推断」。');
+  lines.push('');
+
+  lines.push('## 零、30 秒学霸批注总览卡（Executive Scholar Brief）');
+  lines.push('');
+  lines.push(`- **一句话结论**：${report.scholarSummary.oneLineVerdict}`);
+  lines.push(`- **信源成色与回声室态势**：${report.scholarSummary.echoChamberNote}（S0 一手 ${report.scholarSummary.sourceTierCounts.S0_primary} ｜ S1 专业二手 ${report.scholarSummary.sourceTierCounts.S1_reputable_secondary} ｜ S2 具名专栏 ${report.scholarSummary.sourceTierCounts.S2_named_opinion} ｜ S3 匿名转述 ${report.scholarSummary.sourceTierCounts.S3_anonymous_echo} ｜ S4 失效/疑假 ${report.scholarSummary.sourceTierCounts.S4_broken_or_fabricated}）`);
+  if (
+    report.scholarSummary.originalThinkingAnchors.length > 0 ||
+    report.scholarSummary.aiTemplateSignals.length > 0
+  ) {
+    lines.push(
+      `- **思考含金量信号对照**：自主/具身思考锚点 ${report.scholarSummary.originalThinkingAnchors.length} 处 vs 高频模板套话信号 ${report.scholarSummary.aiTemplateSignals.length} 处（透明信号，非 AI 率定罪）`
+    );
+  }
+  if (report.scholarSummary.probingQuestions.length > 0) {
+    lines.push('');
+    lines.push('### 建议审阅追问清单（拿去就能问透对方）');
+    report.scholarSummary.probingQuestions.forEach((q, idx) => {
+      lines.push(`${idx + 1}. **${q.question}**${q.targetLine ? `（定位：\`${q.targetFile ?? ''}\` #L${q.targetLine}）` : ''}`);
+      lines.push(`   - *追问逻辑*：${q.rationale}`);
+    });
+  }
   lines.push('');
 
   lines.push('## 一、五类标注结构统计');
   lines.push('');
   lines.push('| 标注分类 | 数量 | 含义说明 |');
   lines.push('|---|---:|---|');
-  lines.push(`| 已实证 (\`verified\`) | ${report.counts.verified} | 已绑定出处、基准映射或元数据实证 |`);
-  lines.push(`| 缺出处待核 (\`unverified\`) | ${report.counts.unverified} | 硬事实断言缺少来源或卷页链接 |`);
-  lines.push(`| 冲突高危 (\`conflict\`) | ${report.counts.conflict} | 违背基准红线、文内矛盾或绝对化夸大 |`);
-  lines.push(`| 推断与观点 (\`inference\`) | ${report.counts.inference} | 心理臆断、读心语态或主观升华 |`);
+  lines.push(`| 已实证 / 已附出处 (\`verified\`) | ${report.counts.verified} | 已绑定出处、L2 实查确认、基准映射或元数据实证 |`);
+  lines.push(`| 缺出处待核 (\`unverified\`) | ${report.counts.unverified} | 硬事实断言缺少来源、缺基数或统计口径缺项 |`);
+  lines.push(`| 冲突高危 (\`conflict\`) | ${report.counts.conflict} | 孤立/伪造引文、算术不平、违背基准红线或绝对化夸大 |`);
+  lines.push(`| 推断与写作信号 (\`inference\`) | ${report.counts.inference} | 心理臆断、模板套话聚集信号或结构缺项 |`);
   lines.push(`| 来源未明 / 盲区 (\`unknown\`) | ${report.counts.unknown} | 图片元数据缺失或引用文件缺失 |`);
   lines.push('');
 
@@ -464,6 +487,19 @@ export function renderStandaloneReportHtml(report: InspectionReport): string {
       '<div><strong>已覆盖：</strong>' + REPORT.coverage.checkedScopes.map(esc).join('；') + '</div>' +
       '<div style="margin-top:6px;"><strong>未覆盖与边界：</strong><ul>' + REPORT.coverage.uncheckedBlindSpots.map(b => '<li>' + esc(b) + '</li>').join('') + '</ul></div>';
 
+    if (REPORT.scholarSummary) {
+      const s = REPORT.scholarSummary;
+      const briefEl = document.createElement('section');
+      briefEl.className = 'card';
+      briefEl.innerHTML =
+        '<div class="controls"><strong>30 秒学霸批注总览卡</strong><span class="meta">' +
+        esc(s.genreLabel + (s.rhetoricExemptionActive ? ' · 文学修辞豁免已启' : '')) + '</span></div>' +
+        '<div style="font-size:14px;margin-bottom:8px;">' + esc(s.oneLineVerdict) + '</div>' +
+        '<div class="meta" style="margin-bottom:8px;">信源成色：S0一手(' + s.sourceTierCounts.S0_primary + ') · S1专业(' + s.sourceTierCounts.S1_reputable_secondary + ') · S2专栏(' + s.sourceTierCounts.S2_named_opinion + ') · S3匿名转述(' + s.sourceTierCounts.S3_anonymous_echo + ') · S4失效/疑假(' + s.sourceTierCounts.S4_broken_or_fabricated + ') — ' + esc(s.echoChamberNote) + '</div>' +
+        (s.probingQuestions.length ? '<div style="font-size:13px;"><strong>建议审阅追问：</strong><ol style="margin:6px 0 0 18px;padding:0;">' + s.probingQuestions.map(q => '<li style="margin-bottom:4px;">' + esc(q.question) + '</li>').join('') + '</ol></div>' : '');
+      document.querySelector('main')?.prepend(briefEl);
+    }
+
     renderFilters();
     renderDoc();
     renderList();
@@ -471,3 +507,57 @@ export function renderStandaloneReportHtml(report: InspectionReport): string {
 </body>
 </html>`;
 }
+
+/**
+ * Exports a non-destructive Markdown copy of the original document interleaved with
+ * inline VeriMark scholar marginalia callouts ("清北学霸学习笔记"批注版).
+ */
+export function renderAnnotatedMarkdown(report: InspectionReport, targetFilePath?: string): string {
+  const doc = report.primaryDocument;
+  const content = doc?.content ?? '';
+  const pathMatch = targetFilePath ?? doc?.path;
+  const lines = content.split('\n');
+  const byLine = new Map<number, AnnotationItem[]>();
+
+  for (const a of report.annotations) {
+    if (a.humanDecision?.action === 'ignored') continue;
+    if (pathMatch && a.anchor.filePath !== pathMatch) continue;
+    const arr = byLine.get(a.anchor.lineStart) ?? [];
+    arr.push(a);
+    byLine.set(a.anchor.lineStart, arr);
+  }
+
+  const out: string[] = [];
+  const s = report.scholarSummary;
+  out.push(`> **VeriMark 学霸批注副本 · ${report.verdict}**（原件零改动）`);
+  out.push(`> - **体裁与模板**：${s.genreLabel} ｜ ${report.profile.name}`);
+  out.push(`> - **30 秒总评**：${s.oneLineVerdict}`);
+  out.push(`> - **信源态势**：${s.echoChamberNote}`);
+  if (s.probingQuestions.length > 0) {
+    out.push('> - **建议审阅追问**：');
+    s.probingQuestions.slice(0, 3).forEach((q, idx) => {
+      out.push(`>   ${idx + 1}. ${q.question}`);
+    });
+  }
+  out.push('');
+  out.push('---');
+  out.push('');
+
+  for (let i = 0; i < lines.length; i++) {
+    out.push(lines[i]);
+    const anns = byLine.get(i + 1);
+    if (anns && anns.length > 0) {
+      for (const a of anns) {
+        if (a.status === 'verified' && a.citationVerified) continue;
+        out.push(`> **[VeriMark 眉批 · ${STATUS_LABELS[a.status]}]** ${a.marginNote ?? a.title}`);
+        out.push(`> - *依据*：${a.explanation}`);
+        if (a.rewriteOptions.length > 0) {
+          out.push(`> - *安全改写建议*：${a.rewriteOptions[0].suggested}`);
+        }
+      }
+      out.push('');
+    }
+  }
+  return out.join('\n') + '\n';
+}
+

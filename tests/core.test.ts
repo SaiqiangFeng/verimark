@@ -1,29 +1,38 @@
+import { unzipSync, strFromU8 } from 'fflate';
+import { PDFDocument, StandardFonts } from 'pdf-lib';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildDeterministicRewrites,
   buildResearchQueries,
+  createMinimalDocxFromMarkdown,
   createPatchFromAnnotation,
   detectProjectProfile,
   enrichReportWithByok,
+  exportAnnotatedDocx,
+  exportAnnotatedPdf,
   extractReadableTextFromHtml,
   inspectDocuments,
   inspectImageBytes,
   listProfiles,
+  parseDocxBytes,
+  renderAnnotatedMarkdown,
   renderAuditReportMarkdown,
   renderEffectiveOverridesMarkdown,
   renderHumanSignoffMarkdown,
   renderStandaloneReportHtml,
+  runLiveSourceVerification,
   type InputDocument,
 } from '../packages/core/src/index.js';
+import { parsePdfBytes } from '../packages/cli/src/pdf-reader.js';
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 
 describe('VeriMark Core — Parser, Profiles & Honest Tri-State', () => {
-  it('provides 6 built-in profiles and auto-detects domain cleanly', () => {
+  it('provides 7 built-in profiles and auto-detects domain cleanly', () => {
     const profiles = listProfiles();
-    expect(profiles.length).toBe(6);
+    expect(profiles.length).toBe(7);
 
     const aigcDet = detectProjectProfile([
       {
@@ -42,6 +51,14 @@ describe('VeriMark Core — Parser, Profiles & Honest Tri-State', () => {
       { path: 'docs/SPEC-v0.1.md', content: '# SPEC' },
     ]);
     expect(swDet.recommendedProfileId).toBe('software-delivery');
+
+    const resDet = detectProjectProfile([
+      {
+        path: 'ai-echo-dossier.md',
+        content: '# 调研简报\n样本量与统计口径分析，含 doi:10.1000/test 与 arXiv:2401.00001。',
+      },
+    ]);
+    expect(resDet.recommendedProfileId).toBe('research-dossier');
   });
 
   it('extracts readable text cleanly from HTML webpages', () => {
@@ -61,7 +78,7 @@ describe('VeriMark Core — Parser, Profiles & Honest Tri-State', () => {
 });
 
 describe('VeriMark Core — Deterministic Rules & Exoskeleton', () => {
-  it('detects unverified stats, vague citations, absolutist claims, mind-reading, and internal conflicts without any API', async () => {
+  it('detects unverified stats, vague citations, absolutist claims, and internal conflicts without any API', async () => {
     const reportPath = path.join(REPO_ROOT, 'examples/sample-report/q4-report.md');
     const content = fs.readFileSync(reportPath, 'utf-8');
     const report = await inspectDocuments(
@@ -76,6 +93,10 @@ describe('VeriMark Core — Deterministic Rules & Exoskeleton', () => {
     expect(report.counts.conflict).toBeGreaterThanOrEqual(1);
     expect(report.coverage.apiUsed).toBe(false);
     expect(report.coverage.uncheckedBlindSpots.length).toBeGreaterThan(0);
+
+    // Scholar summary & probing questions generated
+    expect(report.scholarSummary.probingQuestions.length).toBeGreaterThanOrEqual(2);
+    expect(report.annotations.every((a) => Boolean(a.marginNote))).toBe(true);
 
     // Next-step research queries and deterministic rewrite options exist on flagged items
     const unverified = report.annotations.find((a) => a.status === 'unverified')!;
@@ -94,6 +115,8 @@ describe('VeriMark Core — Deterministic Rules & Exoskeleton', () => {
 
     const md = renderAuditReportMarkdown(report);
     expect(md).toContain('审查覆盖范围与盲区自检');
+    expect(md).toContain('30 秒学霸批注总览卡');
+    expect(renderAnnotatedMarkdown(report)).toContain('VeriMark 学霸批注副本');
     expect(renderEffectiveOverridesMarkdown(report)).toContain(patch.id);
     expect(renderHumanSignoffMarkdown(report)).toContain('极简真人终审签核单');
   });
@@ -127,7 +150,6 @@ describe('VeriMark Core — Deterministic Rules & Exoskeleton', () => {
     const report = await inspectDocuments(docs, { mode: 'full', profileId: 'aigc-creative' });
 
     expect(report.verdict).toBe('FAIL');
-    // Baseline redlines caught in script AND inside PNG binary prompt metadata!
     expect(report.annotations.some((a) => a.title.includes('金属灯笼'))).toBe(true);
     expect(report.annotations.some((a) => a.title.includes('现代塑料绳'))).toBe(true);
     expect(
@@ -135,15 +157,11 @@ describe('VeriMark Core — Deterministic Rules & Exoskeleton', () => {
         (a) => a.origin === 'image_metadata' && a.status === 'conflict' && a.title.includes('metal lantern')
       )
     ).toBe(true);
-
-    // Asset ID split caught (PROP-X01 vs X-PROP-01)
     expect(report.annotations.some((a) => a.title.includes('资产 ID 命名体系分裂'))).toBe(true);
-
-    // Missing frame file caught
     expect(report.coverage.missingExternalRefs.some((r) => r.ref.includes('shot-05-missing.png'))).toBe(true);
   });
 
-  it('parses PNG Stable Diffusion chunks, stripped PNG metadata, and JPEG EXIF honestly', () => {
+  it('parses PNG Stable Diffusion chunks, stripped PNG metadata, and renderable JPEG EXIF honestly', () => {
     const framesDir = path.join(REPO_ROOT, 'examples/sample-aigc/deliverables/frames');
 
     const aiBuf = fs.readFileSync(path.join(framesDir, 'shot-01-ai-gen.png'));
@@ -162,6 +180,8 @@ describe('VeriMark Core — Deterministic Rules & Exoskeleton', () => {
     const camBuf = fs.readFileSync(path.join(framesDir, 'shot-03-camera.jpg'));
     const camRes = inspectImageBytes('shot-03-camera.jpg', new Uint8Array(camBuf));
     expect(camRes.format).toBe('jpeg');
+    expect(camRes.width).toBe(320);
+    expect(camRes.height).toBe(200);
     expect(camRes.provenanceStatus).toBe('camera_exif_found');
     expect(camRes.cameraMake).toBe('FUJIFILM');
     expect(camRes.cameraModel).toBe('X-T5');
@@ -267,24 +287,210 @@ describe('VeriMark Core — Deterministic Rules & Exoskeleton', () => {
     ];
 
     const report = await inspectDocuments(docs, { mode: 'full', profileId: 'aigc-creative' });
-
-    // README stays tier3_summary, 06_设定考据基准 is tier0_baseline
     expect(report.documents.find((d) => d.path === 'README.md')?.tier).toBe('tier3_summary');
     expect(report.documents.find((d) => d.path === '06_设定考据基准.md')?.tier).toBe('tier0_baseline');
-
-    // Genuine redlines caught cleanly (without ** leakage)
     expect(report.annotations.some((a) => a.title.includes('二十八岁') && a.status === 'conflict')).toBe(true);
     expect(report.annotations.some((a) => a.title.includes('旧城高塔') && a.status === 'conflict')).toBe(true);
-
-    // Replacement term after "必须改为" must NOT be flagged as banned
     expect(report.annotations.some((a) => a.title.includes('27周岁'))).toBe(false);
-
-    // Chinese numeral "四十六岁" / "四十四岁" must NOT false-trigger internal conflict on "四十"
     expect(report.annotations.some((a) => a.title.includes('四十'))).toBe(false);
-
-    // Multi-lesson CSV S7E1 (4 and 11 both valid) must NOT false-trigger, while S5E6 (3 vs 2) MUST trigger
     expect(report.annotations.some((a) => a.title.includes('S7E1'))).toBe(false);
     expect(report.annotations.some((a) => a.title.includes('S5E6'))).toBe(true);
   });
 });
+
+describe('VeriMark V0.2 — Rigorous Four-Persona Methodology, L2 Live Verifier & DOCX/PDF Native Exports', () => {
+  it('exempts literary/artistic rhetoric while still catching falsifiable factual claims (SPEC-13)', async () => {
+    const content = fs.readFileSync(
+      path.join(REPO_ROOT, 'examples/sample-web-article/literary-essay.md'),
+      'utf-8'
+    );
+    const report = await inspectDocuments(
+      [{ path: 'literary-essay.md', content, kind: 'markdown' }],
+      { mode: 'lite', profileId: 'article-essay' }
+    );
+
+    expect(report.scholarSummary.genre).toBe('literary_creative');
+    expect(report.scholarSummary.rhetoricExemptionActive).toBe(true);
+    expect(report.coverage.exemptedLiterarySentences).toBeGreaterThanOrEqual(1);
+    // Literary inner imagery "心里其实明白" must NOT be flagged as mind-reading!
+    expect(report.annotations.some((a) => a.ruleId === 'rule:mind-reading-inference')).toBe(false);
+    // Embedded factual claims ("据网传", "2024 年", "暴增 260%") MUST still be caught!
+    expect(report.annotations.some((a) => a.title.includes('据网传') || a.title.includes('260%'))).toBe(true);
+  });
+
+  it('catches dangling citations, contrasts original thinking vs AI templates, and produces oral probes for Professors (SPEC-15)', async () => {
+    const content = fs.readFileSync(
+      path.join(REPO_ROOT, 'examples/sample-student-homework/student-essay.md'),
+      'utf-8'
+    );
+    const report = await inspectDocuments(
+      [{ path: 'student-essay.md', content, kind: 'markdown' }],
+      { mode: 'lite', profileId: 'academic-homework' }
+    );
+
+    expect(report.verdict).toBe('FAIL');
+    // Dangling [4] caught as blocker
+    expect(report.annotations.some((a) => a.ruleId === 'rule:bibliography-integrity' && a.title.includes('[4]'))).toBe(true);
+    // Original thinking anchor AND AI template signals both detected transparently
+    expect(report.scholarSummary.originalThinkingAnchors.length).toBeGreaterThanOrEqual(1);
+    expect(report.scholarSummary.aiTemplateSignals.length).toBeGreaterThanOrEqual(2);
+    expect(report.scholarSummary.probingQuestions.some((q) => q.persona === 'professor')).toBe(true);
+  });
+
+  it('catches table arithmetic sum mismatch, missing-denominator growth trap, plan-vs-done, and missing risk disclosure for Executives (SPEC-15)', async () => {
+    const content = fs.readFileSync(
+      path.join(REPO_ROOT, 'examples/sample-executive-deck/q4-exec-briefing.md'),
+      'utf-8'
+    );
+    const report = await inspectDocuments(
+      [{ path: 'q4-exec-briefing.md', content, kind: 'markdown' }],
+      { mode: 'lite', profileId: 'executive-report' }
+    );
+
+    expect(report.verdict).toBe('FAIL');
+    // 120 + 85 + 45 = 250 != 310
+    expect(
+      report.annotations.some(
+        (a) => a.ruleId === 'rule:arithmetic-denominator-check' && a.title.includes('250') && a.title.includes('310')
+      )
+    ).toBe(true);
+    // +320% without denominator caught
+    expect(
+      report.annotations.some((a) => a.ruleId === 'rule:arithmetic-denominator-check' && a.title.includes('320%'))
+    ).toBe(true);
+    // Plan-vs-done inflation caught
+    expect(report.annotations.some((a) => a.ruleId === 'rule:executive-plan-vs-done')).toBe(true);
+    expect(report.scholarSummary.probingQuestions.some((q) => q.persona === 'executive')).toBe(true);
+  });
+
+  it('evaluates S0-S4 source tiers and warns about echo chambers & methodology gaps for Researchers (SPEC-14/15)', async () => {
+    const content = fs.readFileSync(
+      path.join(REPO_ROOT, 'examples/sample-research-dossier/ai-echo-dossier.md'),
+      'utf-8'
+    );
+    const report = await inspectDocuments(
+      [{ path: 'ai-echo-dossier.md', content, kind: 'markdown' }],
+      { mode: 'lite', profileId: 'research-dossier' }
+    );
+
+    expect(report.scholarSummary.sourceTierCounts.S0_primary).toBeGreaterThanOrEqual(2);
+    expect(report.scholarSummary.sourceTierCounts.S3_anonymous_echo).toBeGreaterThanOrEqual(2);
+    expect(report.scholarSummary.echoChamberRisk).toBe('high');
+    expect(report.annotations.some((a) => a.ruleId === 'rule:research-methodology-gap')).toBe(true);
+  });
+
+  it('runs L2 opt-in live verification against Crossref / arXiv / URLs cleanly (SPEC-16)', async () => {
+    const doc: InputDocument = {
+      path: 'student-essay.md',
+      content: fs.readFileSync(path.join(REPO_ROOT, 'examples/sample-student-homework/student-essay.md'), 'utf-8'),
+      kind: 'markdown',
+    };
+    const baseReport = await inspectDocuments([doc], { mode: 'lite', profileId: 'academic-homework' });
+
+    const mockFetch = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes('10.1145%2F3442188.3445922')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            message: {
+              title: ['On the Dangers of Stochastic Parrots'],
+              author: [{ given: 'Emily M.', family: 'Bender' }],
+              issued: { 'date-parts': [[2021]] },
+              'container-title': ['FAccT 2021'],
+            },
+          }),
+        };
+      }
+      if (url.includes('10.9999')) {
+        return { ok: false, status: 404, json: async () => ({}) };
+      }
+      return { ok: false, status: 404, text: async () => '' };
+    });
+
+    vi.stubGlobal('fetch', mockFetch);
+    try {
+      const liveReport = await runLiveSourceVerification(baseReport, [doc]);
+      expect(liveReport.coverage.liveVerificationUsed).toBe(true);
+      expect(liveReport.coverage.liveCheckedSources).toBeGreaterThanOrEqual(2);
+      expect(liveReport.annotations.some((a) => a.origin === 'live_verifier' && a.status === 'verified')).toBe(true);
+      expect(
+        liveReport.annotations.some(
+          (a) => a.origin === 'live_verifier' && a.status === 'conflict' && a.severity === 'blocker'
+        )
+      ).toBe(true);
+      expect(liveReport.scholarSummary.sourceTierCounts.S4_broken_or_fabricated).toBeGreaterThanOrEqual(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('roundtrips .docx parsing & non-destructive Word native comments export (SPEC-17)', async () => {
+    const md = fs.readFileSync(path.join(REPO_ROOT, 'examples/sample-executive-deck/q4-exec-briefing.md'), 'utf-8');
+    const originalDocx = createMinimalDocxFromMarkdown(md, 'Q4 Briefing');
+    const parsed = parseDocxBytes(originalDocx);
+
+    expect(parsed.tableCount).toBe(1);
+    expect(parsed.markdown).toContain('华东区');
+    expect(parsed.markdown).toContain('310');
+
+    const report = await inspectDocuments(
+      [{ path: 'q4-briefing.docx', content: parsed.markdown, kind: 'docx', bytes: originalDocx }],
+      { mode: 'lite', profileId: 'executive-report' }
+    );
+    expect(report.annotations.some((a) => a.ruleId === 'rule:arithmetic-denominator-check')).toBe(true);
+
+    const annotatedDocx = exportAnnotatedDocx(originalDocx, report, 'q4-briefing.docx');
+    const files = unzipSync(annotatedDocx);
+    expect(files['word/comments.xml']).toBeDefined();
+    const commentsXml = strFromU8(files['word/comments.xml']);
+    const docXml = strFromU8(files['word/document.xml']);
+    const contentTypes = strFromU8(files['[Content_Types].xml']);
+    const relsXml = strFromU8(files['word/_rels/document.xml.rels']);
+
+    expect(commentsXml).toContain('VeriMark 学霸批注');
+    expect(commentsXml).toContain('30秒学霸总览卡');
+    expect(docXml).toContain('<w:commentRangeStart');
+    expect(docXml).toContain('<w:commentReference');
+    expect(contentTypes).toContain('/word/comments.xml');
+    expect(relsXml).toContain('relationships/comments');
+    // Original text still preserved cleanly when re-parsed
+    expect(parseDocxBytes(annotatedDocx).markdown).toContain('华东区');
+  });
+
+  it('roundtrips .pdf parsing & non-destructive native PDF sticky-note annotation export (SPEC-17)', async () => {
+    const pdf = await PDFDocument.create();
+    const p1 = pdf.addPage([595, 842]);
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    p1.drawText('Q4 Executive Report: conversion grew 320% with 100% accurate zero errors.', {
+      x: 48,
+      y: 760,
+      size: 13,
+      font,
+    });
+    const originalPdf = await pdf.save();
+
+    const parsed = await parsePdfBytes(originalPdf);
+    expect(parsed.pageCount).toBe(1);
+    expect(parsed.text).toContain('320%');
+
+    const report = await inspectDocuments(
+      [{ path: 'brief.pdf', content: parsed.text, kind: 'pdf', bytes: originalPdf, pageStarts: parsed.pageStarts }],
+      { mode: 'lite', profileId: 'executive-report' }
+    );
+    expect(report.annotations.length).toBeGreaterThanOrEqual(1);
+
+    const annotatedPdfBytes = await exportAnnotatedPdf(originalPdf, report, 'brief.pdf');
+    const reloaded = await PDFDocument.load(annotatedPdfBytes);
+    expect(reloaded.getPageCount()).toBe(1);
+    const annots = reloaded.getPage(0).node.Annots();
+    expect(annots?.size()).toBeGreaterThanOrEqual(2); // Overview note + finding note
+  });
+
+  it('ships reusable GitHub Action and CI audit workflow files (SPEC-19)', () => {
+    expect(fs.existsSync(path.join(REPO_ROOT, 'action.yml'))).toBe(true);
+    expect(fs.existsSync(path.join(REPO_ROOT, '.github/workflows/verimark-audit.yml'))).toBe(true);
+  });
+});
+
 

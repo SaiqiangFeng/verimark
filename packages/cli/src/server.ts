@@ -5,22 +5,30 @@ import { fileURLToPath } from 'node:url';
 import {
   buildDeterministicRewrites,
   buildResearchQueries,
+  createMinimalDocxFromMarkdown,
   createPatchFromAnnotation,
   detectProjectProfile,
   enrichReportWithByok,
+  exportAnnotatedDocx,
+  exportAnnotatedPdf,
   extractReadableTextFromHtml,
   inspectDocuments,
   inspectDocumentsStream,
+  isSafePublicUrl,
   listProfiles,
+  parseDocxBytes,
+  renderAnnotatedMarkdown,
   renderAuditReportMarkdown,
   renderEffectiveOverridesMarkdown,
   renderHumanSignoffMarkdown,
   renderStandaloneReportHtml,
   runDeepVerifyWithByok,
+  runLiveSourceVerification,
   runSafeRewriteWithByok,
   type AnnotationItem,
   type AuditMode,
   type ByokConfig,
+  type DocumentGenre,
   type ExoskeletonPatch,
   type InputDocument,
   type InspectionOptions,
@@ -30,6 +38,7 @@ import {
   type RewriteOption,
 } from '@verimark/core';
 import { loadTargetDocuments, walkWorkspacePaths } from './fs-loader.js';
+import { parsePdfBytes } from './pdf-reader.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../../..');
@@ -50,8 +59,8 @@ async function readJsonBody(req: http.IncomingMessage): Promise<Record<string, u
   for await (const chunk of req) {
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     total += buf.length;
-    if (total > 18_000_000) {
-      throw new Error('Request payload exceeds 18 MB limit.');
+    if (total > 24_000_000) {
+      throw new Error('Request payload exceeds 24 MB limit.');
     }
     chunks.push(buf);
   }
@@ -77,43 +86,25 @@ function hydrateInputDocuments(rawDocs: Array<Record<string, unknown>>): InputDo
       tier: d.tier as InputDocument['tier'],
       bytes,
       dataUrl: typeof d.dataUrl === 'string' ? d.dataUrl : undefined,
+      sourceUrl: typeof d.sourceUrl === 'string' ? d.sourceUrl : undefined,
+      sourceAuthor: typeof d.sourceAuthor === 'string' ? d.sourceAuthor : undefined,
+      sourcePlatform: typeof d.sourcePlatform === 'string' ? d.sourcePlatform : undefined,
+      sourcePublishedAt: typeof d.sourcePublishedAt === 'string' ? d.sourcePublishedAt : undefined,
+      pageStarts: Array.isArray(d.pageStarts) ? (d.pageStarts as number[]) : undefined,
     };
   });
 }
 
-function isSafePublicUrl(rawUrl: string): boolean {
-  try {
-    const u = new URL(rawUrl);
-    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
-    const host = u.hostname.toLowerCase();
-    if (
-      host === 'localhost' ||
-      host === '127.0.0.1' ||
-      host === '::1' ||
-      host.startsWith('10.') ||
-      host.startsWith('192.168.') ||
-      host.startsWith('169.254.') ||
-      /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
-      host.endsWith('.local') ||
-      host.endsWith('.internal')
-    ) {
-      return false;
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function serializeSampleDocs(dirPath: string): Array<Record<string, unknown>> {
+async function serializeSampleDocs(dirPath: string): Promise<Array<Record<string, unknown>>> {
   if (!fs.existsSync(dirPath)) return [];
-  const { documents } = loadTargetDocuments(dirPath);
+  const { documents } = await loadTargetDocuments(dirPath);
   return documents.map((d) => ({
     path: d.path,
     content: d.content,
     kind: d.kind,
     tier: d.tier,
     dataUrl: d.dataUrl,
+    pageStarts: d.pageStarts,
     base64: d.bytes ? Buffer.from(d.bytes).toString('base64') : undefined,
   }));
 }
@@ -123,7 +114,7 @@ function loadSelfCheckDocs(): {
   workspaceFiles: string[];
   knownCommands: string[];
 } {
-  const candidates = ['README.md', 'docs/SPEC-v0.1.md', 'docs/PRINCIPLES.md'];
+  const candidates = ['README.md', 'docs/SPEC-v0.1.md', 'docs/SPEC-v0.2.md', 'docs/PRINCIPLES.md'];
   const documents: Array<Record<string, unknown>> = [];
   for (const rel of candidates) {
     const full = path.join(REPO_ROOT, rel);
@@ -152,6 +143,7 @@ function getStaticMime(filePath: string): string {
     '.json': 'application/json; charset=utf-8',
     '.svg': 'image/svg+xml',
     '.png': 'image/png',
+    '.jpg': 'image/jpeg',
     '.ico': 'image/x-icon',
   };
   return map[ext] ?? 'application/octet-stream';
@@ -175,7 +167,7 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
       }
 
       if (req.method === 'GET' && reqUrl.pathname === '/api/health') {
-        sendJson(res, 200, { ok: true, version: '0.1.0' });
+        sendJson(res, 200, { ok: true, version: '0.2.0' });
         return;
       }
 
@@ -187,31 +179,89 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
       if (req.method === 'GET' && reqUrl.pathname === '/api/samples') {
         const samples = [
           {
-            id: 'sample-report',
-            name: '工作汇报 / 文章真实性体检（Lite 示例）',
-            description: '含无出处数据、绝对化夸大词、读心推断及文内数值冲突',
+            id: 'sample-student-homework',
+            name: '🎓 教授审学生课题作业（真假 DOI + 孤立引文 + 思考含金量）',
+            description: '示范引文闭环检验、AI 模板套话 vs 自主思考锚点对照及教授口试追问清单',
+            mode: 'lite',
+            profileId: 'academic-homework',
+            documents: await serializeSampleDocs(path.join(REPO_ROOT, 'examples/sample-student-homework')),
+          },
+          {
+            id: 'sample-executive-deck',
+            name: '📊 高管审季度呈报（表格算术不平 + 缺分母 + 进度注水）',
+            description: '示范 30 秒高管决策眉批、分项加总硬验算、+320% 缺基数陷阱与 Top 3 会上灵魂拷问',
             mode: 'lite',
             profileId: 'executive-report',
-            documents: serializeSampleDocs(path.join(REPO_ROOT, 'examples/sample-report')),
+            documents: await serializeSampleDocs(path.join(REPO_ROOT, 'examples/sample-executive-deck')),
+          },
+          {
+            id: 'sample-research-dossier',
+            name: '🔬 科研员反回声室资料（S0 一手源 vs S3 匿名转述 + 缺样本量）',
+            description: '示范信源 S0–S4 层级评级、AI 幻觉二次传播回声预警与统计口径缺项检查',
+            mode: 'lite',
+            profileId: 'research-dossier',
+            documents: await serializeSampleDocs(path.join(REPO_ROOT, 'examples/sample-research-dossier')),
+          },
+          {
+            id: 'sample-web-article',
+            name: '📰 网页散文与评论（文学修辞自动豁免 + 硬事实精准核验）',
+            description: '示范如何保护比喻/抒情/心理描写不被误报，同时精准揪出穿插其中的无源数据与网传回声',
+            mode: 'lite',
+            profileId: 'article-essay',
+            documents: await serializeSampleDocs(path.join(REPO_ROOT, 'examples/sample-web-article')),
           },
           {
             id: 'sample-aigc',
-            name: 'AIGC 短片设定一致性 + 图片元数据取证（Full 示例）',
+            name: '🎬 AIGC 短片设定一致性 + 图片元数据取证（Full 示例）',
             description: '含基准黑名单母本、分镜表、跨文件资产 ID 冲突及真实 PNG/EXIF 测试图',
             mode: 'full',
             profileId: 'aigc-creative',
-            documents: serializeSampleDocs(path.join(REPO_ROOT, 'examples/sample-aigc')),
+            documents: await serializeSampleDocs(path.join(REPO_ROOT, 'examples/sample-aigc')),
           },
           {
             id: 'self-check',
-            name: 'VeriMark 仓库自身交付自检（Dogfooding）',
-            description: '对照 docs/SPEC-v0.1.md 与 docs/PRINCIPLES.md 反向审查 README.md 与源码',
+            name: '🛠️ VeriMark 仓库自身交付自检（Dogfooding）',
+            description: '对照 docs/SPEC-v0.1.md、docs/SPEC-v0.2.md 与 docs/PRINCIPLES.md 反向审查 README.md 与源码',
             mode: 'full',
             profileId: 'software-delivery',
             ...loadSelfCheckDocs(),
           },
         ];
         sendJson(res, 200, { samples });
+        return;
+      }
+
+      if (req.method === 'POST' && reqUrl.pathname === '/api/parse-document') {
+        const body = await readJsonBody(req);
+        const fileName = String(body.path ?? 'document');
+        const base64 = String(body.base64 ?? '');
+        const b = Buffer.from(base64, 'base64');
+        const bytes = new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
+        const lower = fileName.toLowerCase();
+
+        if (lower.endsWith('.docx')) {
+          const parsed = parseDocxBytes(bytes);
+          sendJson(res, 200, {
+            path: fileName,
+            kind: 'docx',
+            content: parsed.markdown,
+            paragraphCount: parsed.paragraphCount,
+            tableCount: parsed.tableCount,
+          });
+          return;
+        }
+        if (lower.endsWith('.pdf')) {
+          const parsed = await parsePdfBytes(bytes);
+          sendJson(res, 200, {
+            path: fileName,
+            kind: 'pdf',
+            content: parsed.text,
+            pageCount: parsed.pageCount,
+            pageStarts: parsed.pageStarts,
+          });
+          return;
+        }
+        sendJson(res, 400, { error: '仅支持解析 .docx 或 .pdf 二进制文档。' });
         return;
       }
 
@@ -230,7 +280,7 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
           return;
         }
         const fetched = await fetch(rawUrl, {
-          headers: { 'User-Agent': 'VeriMark/0.1 (+https://github.com/SaiqiangFeng/verimark)' },
+          headers: { 'User-Agent': 'VeriMark/0.2 (+https://github.com/SaiqiangFeng/verimark)' },
           signal: AbortSignal.timeout(12000),
         });
         if (!fetched.ok) {
@@ -239,10 +289,18 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
         }
         const html = await fetched.text();
         const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+        const authorMatch =
+          html.match(/<meta[^>]+name=["']author["'][^>]+content=["']([^"']{1,80})["']/i) ??
+          html.match(/<meta[^>]+property=["']article:author["'][^>]+content=["']([^"']{1,80})["']/i);
+        const siteMatch = html.match(/<meta[^>]+property=["']og:site_name["'][^>]+content=["']([^"']{1,80})["']/i);
+        const pubMatch = html.match(/<meta[^>]+property=["']article:published_time["'][^>]+content=["']([^"']{4,40})["']/i);
         const readable = extractReadableTextFromHtml(html);
         sendJson(res, 200, {
           url: rawUrl,
           title: titleMatch?.[1]?.trim() || rawUrl,
+          author: authorMatch?.[1]?.trim(),
+          platform: siteMatch?.[1]?.trim(),
+          publishedAt: pubMatch?.[1]?.trim(),
           content: readable.slice(0, 80000),
         });
         return;
@@ -254,6 +312,9 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
         const opts: InspectionOptions = {
           mode: (body.mode as AuditMode) ?? 'lite',
           profileId: (body.profileId as ProfileId | 'auto') ?? 'auto',
+          genre: (body.genre as DocumentGenre | 'auto') ?? 'auto',
+          disableLiteraryExemption: Boolean(body.disableLiteraryExemption),
+          verifyLive: Boolean(body.verifyLive),
           disabledRuleIds: (body.disabledRuleIds as string[]) ?? [],
           customRedlines: (body.customRedlines as string[]) ?? [],
           customLlmInstruction: typeof body.customLlmInstruction === 'string' ? body.customLlmInstruction : undefined,
@@ -319,6 +380,9 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
         const opts: InspectionOptions = {
           mode: (body.mode as AuditMode) ?? 'lite',
           profileId: (body.profileId as ProfileId | 'auto') ?? 'auto',
+          genre: (body.genre as DocumentGenre | 'auto') ?? 'auto',
+          disableLiteraryExemption: Boolean(body.disableLiteraryExemption),
+          verifyLive: Boolean(body.verifyLive),
           disabledRuleIds: (body.disabledRuleIds as string[]) ?? [],
           customRedlines: (body.customRedlines as string[]) ?? [],
           customLlmInstruction: typeof body.customLlmInstruction === 'string' ? body.customLlmInstruction : undefined,
@@ -332,6 +396,66 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
           report = await enrichReportWithByok(report, docs, opts.byok, opts.customLlmInstruction);
         }
         sendJson(res, 200, { report });
+        return;
+      }
+
+      if (req.method === 'POST' && reqUrl.pathname === '/api/verify-live') {
+        const body = await readJsonBody(req);
+        const report = body.report as InspectionReport;
+        const docs = hydrateInputDocuments((body.documents as Array<Record<string, unknown>>) ?? []);
+        const verified = await runLiveSourceVerification(report, docs, {
+          maxChecks: typeof body.maxChecks === 'number' ? body.maxChecks : 10,
+        });
+        sendJson(res, 200, { report: verified });
+        return;
+      }
+
+      if (req.method === 'POST' && reqUrl.pathname === '/api/export-annotated') {
+        const body = await readJsonBody(req);
+        const report = body.report as InspectionReport;
+        const format = String(body.format ?? 'docx');
+        const targetPath = typeof body.targetFilePath === 'string' ? body.targetFilePath : report.primaryDocument?.path;
+        const rawBase64 = typeof body.originalBase64 === 'string' ? body.originalBase64 : '';
+
+        if (format === 'docx') {
+          const originalBytes = rawBase64
+            ? new Uint8Array(Buffer.from(rawBase64, 'base64'))
+            : createMinimalDocxFromMarkdown(report.primaryDocument?.content ?? '', targetPath ?? 'Document');
+          const outBytes = exportAnnotatedDocx(originalBytes, report, targetPath);
+          sendJson(res, 200, {
+            filename: `${path.parse(targetPath ?? 'document').name}.verimark-annotated.docx`,
+            mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            base64: Buffer.from(outBytes).toString('base64'),
+          });
+          return;
+        }
+
+        if (format === 'pdf' && rawBase64) {
+          const originalBytes = new Uint8Array(Buffer.from(rawBase64, 'base64'));
+          const outBytes = await exportAnnotatedPdf(originalBytes, report, targetPath);
+          sendJson(res, 200, {
+            filename: `${path.parse(targetPath ?? 'document').name}.verimark-annotated.pdf`,
+            mime: 'application/pdf',
+            base64: Buffer.from(outBytes).toString('base64'),
+          });
+          return;
+        }
+
+        if (format === 'md') {
+          const md = renderAnnotatedMarkdown(report, targetPath);
+          sendJson(res, 200, {
+            filename: `${path.parse(targetPath ?? 'document').name}.verimark-annotated.md`,
+            mime: 'text/markdown; charset=utf-8',
+            content: md,
+          });
+          return;
+        }
+
+        sendJson(res, 200, {
+          filename: `${path.parse(targetPath ?? 'document').name}.verimark-annotated.html`,
+          mime: 'text/html; charset=utf-8',
+          content: renderStandaloneReportHtml(report),
+        });
         return;
       }
 
@@ -410,6 +534,7 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
             'effective-overrides.md': renderEffectiveOverridesMarkdown(report),
             'human-signoff.md': renderHumanSignoffMarkdown(report),
             'report.html': renderStandaloneReportHtml(report),
+            'annotated.md': renderAnnotatedMarkdown(report),
           },
         });
         return;

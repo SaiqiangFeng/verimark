@@ -1,8 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  exportAnnotatedDocx,
+  exportAnnotatedPdf,
   inferAuthorityTier,
   inferDocumentKind,
+  parseDocxBytes,
+  renderAnnotatedMarkdown,
   renderAuditReportMarkdown,
   renderEffectiveOverridesMarkdown,
   renderHumanSignoffMarkdown,
@@ -12,6 +16,7 @@ import {
   type InputDocument,
   type InspectionReport,
 } from '@verimark/core';
+import { parsePdfBytes } from './pdf-reader.js';
 
 const IGNORED_DIRS = new Set([
   'node_modules',
@@ -31,6 +36,8 @@ const SUPPORTED_EXTS = new Set([
   '.htm',
   '.csv',
   '.json',
+  '.docx',
+  '.pdf',
   '.png',
   '.jpg',
   '.jpeg',
@@ -43,11 +50,11 @@ function mimeForImage(ext: string): string {
   return 'image/jpeg';
 }
 
-export function loadSingleFile(
+export async function loadSingleFile(
   absPath: string,
   baseDir: string,
   explicitTier?: AuthorityTier
-): InputDocument {
+): Promise<InputDocument> {
   const relPath = path.relative(baseDir, absPath).replace(/\\/g, '/') || path.basename(absPath);
   const ext = path.extname(absPath).toLowerCase();
   const isImage = ext === '.png' || ext === '.jpg' || ext === '.jpeg' || ext === '.webp';
@@ -66,6 +73,33 @@ export function loadSingleFile(
       tier: explicitTier ?? 'tier2_deliverable',
       bytes,
       dataUrl,
+    };
+  }
+
+  if (ext === '.docx') {
+    const rawBuf = fs.readFileSync(absPath);
+    const bytes = new Uint8Array(rawBuf.buffer, rawBuf.byteOffset, rawBuf.byteLength);
+    const parsed = parseDocxBytes(bytes);
+    return {
+      path: relPath,
+      content: parsed.markdown,
+      kind: 'docx',
+      tier: explicitTier ?? inferAuthorityTier(relPath, parsed.markdown),
+      bytes,
+    };
+  }
+
+  if (ext === '.pdf') {
+    const rawBuf = fs.readFileSync(absPath);
+    const bytes = new Uint8Array(rawBuf.buffer, rawBuf.byteOffset, rawBuf.byteLength);
+    const parsed = await parsePdfBytes(bytes);
+    return {
+      path: relPath,
+      content: parsed.text,
+      kind: 'pdf',
+      tier: explicitTier ?? inferAuthorityTier(relPath, parsed.text),
+      bytes,
+      pageStarts: parsed.pageStarts,
     };
   }
 
@@ -103,10 +137,10 @@ export function walkWorkspacePaths(rootDir: string, maxFiles = 600): string[] {
   return found.sort();
 }
 
-export function loadTargetDocuments(
+export async function loadTargetDocuments(
   targetPath: string,
   baselinePaths: string[] = []
-): { documents: InputDocument[]; baseDir: string } {
+): Promise<{ documents: InputDocument[]; baseDir: string }> {
   const resolvedTarget = path.resolve(targetPath);
   const stat = fs.statSync(resolvedTarget);
   const baseDir = stat.isDirectory() ? resolvedTarget : path.dirname(resolvedTarget);
@@ -125,11 +159,11 @@ export function loadTargetDocuments(
         const full = path.join(absB, rel);
         if (seen.has(full)) continue;
         seen.add(full);
-        docs.push(loadSingleFile(full, baseDir, 'tier0_baseline'));
+        docs.push(await loadSingleFile(full, baseDir, 'tier0_baseline'));
       }
     } else {
       seen.add(absB);
-      docs.push(loadSingleFile(absB, baseDir, 'tier0_baseline'));
+      docs.push(await loadSingleFile(absB, baseDir, 'tier0_baseline'));
     }
   }
 
@@ -141,11 +175,11 @@ export function loadTargetDocuments(
       const full = path.join(resolvedTarget, rel);
       if (seen.has(full)) continue;
       seen.add(full);
-      docs.push(loadSingleFile(full, baseDir));
+      docs.push(await loadSingleFile(full, baseDir));
     }
   } else {
     if (!seen.has(resolvedTarget)) {
-      docs.push(loadSingleFile(resolvedTarget, baseDir));
+      docs.push(await loadSingleFile(resolvedTarget, baseDir));
     }
   }
 
@@ -166,6 +200,41 @@ export function loadExistingPatches(outDir: string): ExoskeletonPatch[] {
     }
   }
   return patches;
+}
+
+/**
+ * Exports a non-destructive annotated copy of a single target document:
+ * - .docx -> <stem>.verimark-annotated.docx (genuine Word margin comments)
+ * - .pdf  -> <stem>.verimark-annotated.pdf  (genuine PDF margin sticky notes)
+ * - text/md/html -> <stem>.verimark-annotated.md + .html
+ */
+export async function writeAnnotatedCopy(
+  doc: InputDocument,
+  report: InspectionReport,
+  outDir: string
+): Promise<string[]> {
+  fs.mkdirSync(outDir, { recursive: true });
+  const parsed = path.parse(doc.path);
+  const safeStem = parsed.name.replace(/[^\w\u4e00-\u9fa5\-]/g, '_');
+  const created: string[] = [];
+
+  if (doc.kind === 'docx' && doc.bytes) {
+    const annotatedBytes = exportAnnotatedDocx(doc.bytes, report, doc.path);
+    const outPath = path.join(outDir, `${safeStem}.verimark-annotated.docx`);
+    fs.writeFileSync(outPath, annotatedBytes);
+    created.push(outPath);
+  } else if (doc.kind === 'pdf' && doc.bytes) {
+    const annotatedBytes = await exportAnnotatedPdf(doc.bytes, report, doc.path);
+    const outPath = path.join(outDir, `${safeStem}.verimark-annotated.pdf`);
+    fs.writeFileSync(outPath, annotatedBytes);
+    created.push(outPath);
+  } else if (doc.kind !== 'image') {
+    const mdOut = path.join(outDir, `${safeStem}.verimark-annotated.md`);
+    fs.writeFileSync(mdOut, renderAnnotatedMarkdown(report, doc.path), 'utf-8');
+    created.push(mdOut);
+  }
+
+  return created;
 }
 
 /**

@@ -24,6 +24,8 @@ export function stableHash(input: string): string {
 export function inferDocumentKind(path: string, content = ''): DocumentKind {
   const lower = path.toLowerCase();
   if (/\.(png|jpe?g|webp|gif)$/i.test(lower)) return 'image';
+  if (/\.docx$/i.test(lower)) return 'docx';
+  if (/\.pdf$/i.test(lower)) return 'pdf';
   if (/\.csv$/i.test(lower)) return 'csv';
   if (/\.json$/i.test(lower)) return 'json';
   if (/\.html?$/i.test(lower)) return 'html';
@@ -126,9 +128,11 @@ export function parseCsvLine(line: string): string[] {
 
 const CITATION_PATTERNS = [
   /https?:\/\/[^\s)）]+/g,
-  /\[[^\]]+\]\((https?:\/\/[^)]+|\.?\/?[^)]+\.(?:md|json|csv|txt|pdf|ts|js))\)/g,
+  /\[[^\]]+\]\((https?:\/\/[^)]+|\.?\/?[^)]+\.(?:md|json|csv|txt|pdf|docx|ts|js))\)/g,
+  /\bdoi:\s*10\.\d{4,9}\/[-._;()/:A-Za-z0-9]+/gi,
+  /\barXiv:\s*\d{4}\.\d{4,5}(?:v\d+)?/gi,
   /《[^》]{1,30}》(?:[·•][^，。；\s]{1,20})?(?:卷[一二三四五六七八九十百零\d]+|第[一二三四五六七八九十百零\d]+[卷回折章节页条行课])/g,
-  /\[\d{1,3}\]/g,
+  /\[\d{1,3}(?:\s*[,，\-–]\s*\d{1,3})*\]/g,
   /\([A-Z][A-Za-z\-]+(?:\s+et\s+al\.)?,?\s*(?:19|20)\d{2}[a-z]?\)/g,
   /\[(?:史载|原典|史载\/原典|原典\/通说|通说|原典\/LOCKED)\]/g,
   /见[《`][^》`]+[》`]|详见|出处[:：]|来源[:：]|参考[:：]|依据[:：]/g,
@@ -146,6 +150,16 @@ export function extractInlineCitations(text: string): string[] {
   return [...found];
 }
 
+export function resolvePageNumber(lineNumber: number, pageStarts?: number[]): number | undefined {
+  if (!pageStarts || pageStarts.length === 0) return undefined;
+  let page = 1;
+  for (let i = 0; i < pageStarts.length; i++) {
+    if (lineNumber >= pageStarts[i]) page = i + 1;
+    else break;
+  }
+  return page;
+}
+
 export function buildTextAnchor(
   filePath: string,
   normalizedText: string,
@@ -153,7 +167,8 @@ export function buildTextAnchor(
   blockIndex: number,
   charStart: number,
   charEnd: number,
-  exactQuote: string
+  exactQuote: string,
+  pageNumber?: number
 ): TextAnchor {
   const prefix = normalizedText.slice(Math.max(0, charStart - 18), charStart).replace(/\n/g, ' ');
   const suffix = normalizedText.slice(charEnd, Math.min(normalizedText.length, charEnd + 18)).replace(/\n/g, ' ');
@@ -187,6 +202,7 @@ export function buildTextAnchor(
     prefix,
     exactQuote,
     suffix,
+    ...(pageNumber ? { pageNumber } : {}),
   };
 }
 
@@ -459,6 +475,7 @@ export function parseDocument(doc: InputDocument): ParsedDocument {
         charEnd,
         hasCitation: tableCitations.length > 0,
         citations: tableCitations,
+        pageNumber: resolvePageNumber(lineStart, doc.pageStarts),
       });
       continue;
     } else {
@@ -509,6 +526,7 @@ export function parseDocument(doc: InputDocument): ParsedDocument {
         charEnd: sEnd,
         hasCitation: lineCitations.length > 0,
         citations: lineCitations,
+        pageNumber: resolvePageNumber(lineStart, doc.pageStarts),
       });
     }
   }
@@ -526,5 +544,10 @@ export function parseDocument(doc: InputDocument): ParsedDocument {
     assetIds,
     externalRefs,
     prohibitions: extractProhibitions(lines),
+    sourceUrl: doc.sourceUrl,
+    sourceAuthor: doc.sourceAuthor,
+    sourcePlatform: doc.sourcePlatform,
+    sourcePublishedAt: doc.sourcePublishedAt,
+    pageStarts: doc.pageStarts,
   };
 }

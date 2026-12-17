@@ -1,0 +1,11 @@
+{
+  "id": "research-dossier",
+  "name": "科研资料与反回声室核验",
+  "tagline": "适合科研文献综述、行业调研资料与数据报告溯源",
+  "description": "严查信源层级（S0 一手原典 vs S3 匿名转述回声）、样本量/对照组/统计时间窗缺失、表格算术自洽及 DOI/arXiv 真实性。",
+  "detectionHints": [
+    "调研/研报/样本量",
+    "回声室/一手数据",
+    "DOI / arXiv / 统计口径"
+  ]
+}

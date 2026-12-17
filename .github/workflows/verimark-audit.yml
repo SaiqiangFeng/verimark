@@ -1,0 +1,110 @@
+name: VeriMark Automated Exoskeleton Audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      verify_live:
+        description: 'Run L2 public-registry live verification (Crossref/OpenAlex/arXiv/URL)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  build-test-and-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build all workspaces
+        run: npm run build
+
+      - name: Run Vitest suite
+        run: npm test
+
+      - name: Run VeriMark Self-Check Exoskeleton Audit
+        id: audit
+        run: |
+          FLAGS=()
+          if [ "${{ inputs.verify_live }}" = "true" ]; then
+            FLAGS+=(--verify-live)
+          fi
+          node packages/cli/dist/index.js self-check --out .verimark-ci "${FLAGS[@]}"
+          VERDICT=$(node -e "const r = JSON.parse(require('fs').readFileSync('.verimark-ci/report.json','utf8')); console.log(r.verdict);")
+          echo "verdict=$VERDICT" >> "$GITHUB_OUTPUT"
+          cat .verimark-ci/audit-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Exoskeleton Package Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: verimark-exoskeleton-report
+          path: .verimark-ci/
+          retention-days: 14
+
+      - name: Post Scholar Marginalia Summary on Pull Request
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const report = JSON.parse(fs.readFileSync('.verimark-ci/report.json', 'utf8'));
+            const s = report.scholarSummary;
+            const icon = report.verdict === 'PASS' ? '✅' : report.verdict === 'FAIL' ? '🛑' : '⚠️';
+            const probes = (s.probingQuestions || []).slice(0, 3).map((q, i) => `${i + 1}. ${q.question}`).join('\n');
+            const body = [
+              `<!-- verimark-audit-comment -->`,
+              `### ${icon} VeriMark Exoskeleton Audit · \`${report.verdict}\``,
+              ``,
+              `- **体裁与模板**：${s.genreLabel} ｜ ${report.profile.name}`,
+              `- **30 秒总评**：${s.oneLineVerdict}`,
+              `- **五类统计**：已实证/已附出处 ${report.counts.verified} ｜ 缺出处 ${report.counts.unverified} ｜ 冲突高危 ${report.counts.conflict} ｜ 推断/信号 ${report.counts.inference} ｜ 盲区 ${report.counts.unknown}`,
+              `- **信源态势**：${s.echoChamberNote}`,
+              probes ? `\n**建议审阅追问**：\n${probes}` : '',
+              ``,
+              `> 完整非破坏性外骨骼包（含离线交互式 \`report.html\`）已归档至本次 Workflow Artifact。`
+            ].join('\n');
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const existing = comments.find((c) => c.body && c.body.includes('<!-- verimark-audit-comment -->'));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
+
+      - name: Enforce zero blockers on self-check
+        if: steps.audit.outputs.verdict == 'FAIL'
+        run: |
+          echo "::error::VeriMark self-check failed with blocking conflicts."
+          exit 1

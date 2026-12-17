@@ -10,17 +10,27 @@ function createBaseRules(): RuleDefinition[] {
   return [
     {
       id: 'rule:verified-citations',
-      name: '已绑定出处与可核验依据',
-      description: '识别已附带明确链接、文献卷次、脚注或基准对应的陈述，标记为已实证（Verified）。',
+      name: '出处绑定与信源层级标注（S0–S4）',
+      description: '识别已附带链接、DOI、文献卷次或脚注的陈述并评定信源层级；未联网核验时诚实标为“已附出处·待核验”，绝不冒充已实证。',
       category: 'citation',
       defaultSeverity: 'info',
       enabled: true,
       minMode: 'lite',
     },
     {
+      id: 'rule:bibliography-integrity',
+      name: '参考文献闭环校验（防孤立/悬空引文）',
+      description: '比对正文 [1]/[2] 引文编号与文末参考文献清单，精准揪出正文引用但文末查无此条的悬空或疑似 AI 编造编号。',
+      category: 'citation',
+      defaultSeverity: 'blocker',
+      enabled: true,
+      minMode: 'lite',
+      llmInstruction: '核查所有正文引文与文末参考文献是否一一对应、是否存在张冠李戴或编造期刊/年份。',
+    },
+    {
       id: 'rule:unverified-dates-stats',
       name: '无出处硬断言（年代 / 精确数据 / 百分比）',
-      description: '捕捉包含具体年份、精确统计数字、金额或百分比却缺少来源引用的陈述句。',
+      description: '捕捉包含具体年份、精确统计数字、金额或百分比却缺少来源引用的可证伪陈述句（自动豁免文学修辞）。',
       category: 'citation',
       defaultSeverity: 'medium',
       enabled: true,
@@ -29,18 +39,58 @@ function createBaseRules(): RuleDefinition[] {
     },
     {
       id: 'rule:unverified-quotes-citations',
-      name: '悬空引文与泛化出处（“据史料 / 研究表明”）',
-      description: '捕捉直接引号引文或声称“《某书》记载/研究表明”但未给出卷次、作者年份或链接的表达。',
+      name: '悬空引文与匿名转述回声（“据史料 / 研究表明 / 网传”）',
+      description: '捕捉声称“《某书》记载/研究表明/据网传”但未给出卷次、作者年份或一手链接的表达，防范 AI 幻觉二次传播回声。',
       category: 'citation',
       defaultSeverity: 'high',
       enabled: true,
       minMode: 'lite',
-      llmInstruction: '核查所有引号引文与“某书/某研究指出”是否可能为编造、截断或张冠李戴。',
+      llmInstruction: '核查所有引号引文与“某书/某研究指出”是否可能为编造、截断、二手回声或张冠李戴。',
+    },
+    {
+      id: 'rule:arithmetic-denominator-check',
+      name: '报表算术自洽与缺分母增长率审计',
+      description: '程序验算表格分项加总与合计行是否一致，并捕捉只报高增长率（如 +280%）却隐瞒基数/分母的口径陷阱。',
+      category: 'arithmetic',
+      defaultSeverity: 'high',
+      enabled: true,
+      minMode: 'lite',
+      llmInstruction: '重点核查增长率基数、分子分母口径是否偷换，以及分项合计是否自洽。',
+    },
+    {
+      id: 'rule:research-methodology-gap',
+      name: '科研统计口径与回声室风险检查',
+      description: '检测定量调研/实验结论是否缺少样本量、统计时间窗或对照组披露，并预警缺乏一手源（S0）的二手回声链。',
+      category: 'provenance',
+      defaultSeverity: 'high',
+      enabled: false,
+      minMode: 'lite',
+      llmInstruction: '核查研究结论是否交代了样本规模、时间窗口、统计口径与方法局限。',
+    },
+    {
+      id: 'rule:executive-plan-vs-done',
+      name: '汇报进度夸大与风险成本缺项检查',
+      description: '识别把“计划/试点/预期”包装为“已完成/已落地”的模糊口径，以及高管汇报中完全回避风险与成本项的报喜不报忧结构。',
+      category: 'epistemic',
+      defaultSeverity: 'high',
+      enabled: false,
+      minMode: 'lite',
+      llmInstruction: '识别进度注水、未区分试点与全量上线、以及缺失成本与风险预案的汇报段落。',
+    },
+    {
+      id: 'rule:ai-template-vs-thinking',
+      name: 'AI 模板套话密度与自主思考锚点对照（透明信号，非伪造百分率）',
+      description: '识别高频模板过渡/平衡空话聚集段，并与文内具身观察/反例质疑等自主思考锚点对照展示，辅助教授/审阅者生成口试追问。',
+      category: 'thinking',
+      defaultSeverity: 'medium',
+      enabled: false,
+      minMode: 'lite',
+      llmInstruction: '指出空洞流畅但缺乏具体案例/实证支撑的模板化段落，并提出可验证作者真实理解的追问问题。',
     },
     {
       id: 'rule:absolutist-exaggeration',
       name: '绝对化与过度夸大措辞',
-      description: '捕捉“100%”“全部完成”“零误差”“唯一”“绝无仅有”“彻底解决”等高风险绝对断言。',
+      description: '捕捉“100%”“全部完成”“零误差”“唯一”“彻底解决”等高风险绝对断言（文学/评论修辞自动豁免）。',
       category: 'epistemic',
       defaultSeverity: 'medium',
       enabled: true,
@@ -50,10 +100,10 @@ function createBaseRules(): RuleDefinition[] {
     {
       id: 'rule:mind-reading-inference',
       name: '心理臆断（读心术）与主观拔高',
-      description: '区隔客观事实与心理揣测（“他心里清楚”“生怕”“其实以为”）及说教式总结腔，防止将推断当事实。',
+      description: '在非虚构/史实/汇报体裁中区隔客观事实与心理揣测（“他心里清楚”“生怕”），防止将推断伪装成史实；文学体裁自动豁免。',
       category: 'epistemic',
       defaultSeverity: 'medium',
-      enabled: true,
+      enabled: false,
       minMode: 'lite',
       llmInstruction: '区分客观事实陈述与心理推断/观点评价，指出把推断伪装成事实的句子。',
     },
@@ -128,37 +178,61 @@ function customizeRules(
 export const BUILTIN_PROFILES: Record<ProfileId, InspectionProfile> = {
   'article-essay': {
     id: 'article-essay',
-    name: '文章与网页阅览',
-    tagline: '适合公众号、博客、资讯网页、评论与非虚构写作',
-    description: '聚焦事实出处缺失、绝对化标题党断言、情绪化读心揣测以及配图来源核查。',
-    detectionHints: ['通用文章', '网页 HTML', '博客/评论'],
+    name: '网页文章与深度阅读',
+    tagline: '适合公众号、资讯网页、深度专栏与非虚构写作（自动豁免文学修辞）',
+    description: '评定信源层级（S0–S4）、剥离事实宣称与观点/修辞、拦截匿名转述与标题党绝对化断言，保护正常文学表达不被误伤。',
+    detectionHints: ['通用文章', '网页 HTML', '博客/专栏/散文'],
     rules: customizeRules({
-      'rule:mind-reading-inference': { enabled: true, defaultSeverity: 'medium' },
+      'rule:mind-reading-inference': { enabled: false },
+      'rule:ai-template-vs-thinking': { enabled: true, defaultSeverity: 'info' },
       'rule:absolutist-exaggeration': { enabled: true, defaultSeverity: 'medium' },
+      'rule:arithmetic-denominator-check': { enabled: true, defaultSeverity: 'medium' },
     }),
   },
   'academic-homework': {
     id: 'academic-homework',
-    name: '学术论文与作业',
-    tagline: '适合课程论文、文献综述、课题研究与作业自查',
-    description: '强化引文与数据出处校验、防伪造引用、严格区分研究事实与作者推论。',
-    detectionHints: ['摘要/Abstract', '参考文献/References', '实验/数据/年份'],
+    name: '教授审学生作业 / 学术论文',
+    tagline: '适合课程论文、课题作业初审与答辩口试准备',
+    description: '核查引文编号闭环与公开库文献真伪（防 AI 编造假文献）、对照“AI 模板注水段”与“自主思考锚点”，并生成精准口试追问问题。',
+    detectionHints: ['摘要/Abstract', '参考文献/References', '课题作业/课程论文/DOI'],
     rules: customizeRules({
+      'rule:bibliography-integrity': { enabled: true, defaultSeverity: 'blocker' },
       'rule:unverified-dates-stats': { enabled: true, defaultSeverity: 'high' },
       'rule:unverified-quotes-citations': { enabled: true, defaultSeverity: 'blocker' },
+      'rule:ai-template-vs-thinking': { enabled: true, defaultSeverity: 'medium' },
+      'rule:research-methodology-gap': { enabled: true, defaultSeverity: 'medium' },
       'rule:absolutist-exaggeration': { enabled: true, defaultSeverity: 'high' },
       'rule:internal-consistency': { enabled: true, defaultSeverity: 'high' },
     }),
   },
+  'research-dossier': {
+    id: 'research-dossier',
+    name: '科研资料与反回声室核验',
+    tagline: '适合科研文献综述、行业调研资料与数据报告溯源',
+    description: '严查信源层级（S0 一手原典 vs S3 匿名转述回声）、样本量/对照组/统计时间窗缺失、表格算术自洽及 DOI/arXiv 真实性。',
+    detectionHints: ['调研/研报/样本量', '回声室/一手数据', 'DOI / arXiv / 统计口径'],
+    rules: customizeRules({
+      'rule:bibliography-integrity': { enabled: true, defaultSeverity: 'blocker' },
+      'rule:research-methodology-gap': { enabled: true, defaultSeverity: 'high' },
+      'rule:arithmetic-denominator-check': { enabled: true, defaultSeverity: 'high' },
+      'rule:unverified-dates-stats': { enabled: true, defaultSeverity: 'high' },
+      'rule:unverified-quotes-citations': { enabled: true, defaultSeverity: 'blocker' },
+      'rule:internal-consistency': { enabled: true, defaultSeverity: 'high' },
+      'rule:missing-refs-blindspots': { enabled: true, minMode: 'lite', defaultSeverity: 'high' },
+    }),
+  },
   'executive-report': {
     id: 'executive-report',
-    name: '工作汇报与呈报验收',
-    tagline: '适合项目周报、立项/结题汇报、管理层审阅与交付材料',
-    description: '重点防“把计划写成完成”、防跨表数据打架、防结论超出证据支撑，并支持基准对照。',
-    detectionHints: ['汇报/交付/验收', '里程碑/进度/KPI', '任务书/目标'],
+    name: '高管审呈送报表与汇报',
+    tagline: '适合周报、季度经营汇报、立项/结题呈报与管理层把关',
+    description: '直击高管注意力痛点：算术加总与缺分母增长率陷阱、防“计划冒充完成”、预警无风险/成本披露的报喜稿，并输出 Top 3 会上灵魂拷问。',
+    detectionHints: ['汇报/交付/验收', '营收/同比/KPI/OKR', '进度/增长率/季度报表'],
     rules: customizeRules({
+      'rule:arithmetic-denominator-check': { enabled: true, defaultSeverity: 'blocker' },
+      'rule:executive-plan-vs-done': { enabled: true, defaultSeverity: 'high' },
       'rule:absolutist-exaggeration': { enabled: true, defaultSeverity: 'high' },
       'rule:internal-consistency': { enabled: true, defaultSeverity: 'blocker' },
+      'rule:ai-template-vs-thinking': { enabled: true, defaultSeverity: 'medium' },
       'rule:baseline-blacklist-scan': { enabled: true, minMode: 'lite', defaultSeverity: 'high' },
       'rule:missing-refs-blindspots': { enabled: true, minMode: 'lite', defaultSeverity: 'high' },
       'rule:mind-reading-inference': { enabled: false },
@@ -177,6 +251,7 @@ export const BUILTIN_PROFILES: Record<ProfileId, InspectionProfile> = {
       'rule:asset-id-consistency': { enabled: true, minMode: 'lite', defaultSeverity: 'high' },
       'rule:image-metadata-audit': { enabled: true, defaultSeverity: 'medium' },
       'rule:missing-refs-blindspots': { enabled: true, minMode: 'lite', defaultSeverity: 'medium' },
+      'rule:arithmetic-denominator-check': { enabled: false },
     }),
   },
   'software-delivery': {
@@ -192,6 +267,7 @@ export const BUILTIN_PROFILES: Record<ProfileId, InspectionProfile> = {
       'rule:missing-refs-blindspots': { enabled: true, minMode: 'lite', defaultSeverity: 'high' },
       'rule:claim-vs-code-check': { enabled: true, minMode: 'lite', defaultSeverity: 'high' },
       'rule:mind-reading-inference': { enabled: false },
+      'rule:arithmetic-denominator-check': { enabled: false },
     }),
   },
   custom: {
@@ -224,6 +300,7 @@ export function detectProjectProfile(documents: InputDocument[]): ProfileDetecti
   const scores: Record<Exclude<ProfileId, 'custom'>, number> = {
     'article-essay': 1,
     'academic-homework': 0,
+    'research-dossier': 0,
     'executive-report': 0,
     'aigc-creative': 0,
     'software-delivery': 0,
@@ -231,6 +308,7 @@ export function detectProjectProfile(documents: InputDocument[]): ProfileDetecti
   const reasons: Record<Exclude<ProfileId, 'custom'>, string[]> = {
     'article-essay': [],
     'academic-homework': [],
+    'research-dossier': [],
     'executive-report': [],
     'aigc-creative': [],
     'software-delivery': [],
@@ -241,81 +319,82 @@ export function detectProjectProfile(documents: InputDocument[]): ProfileDetecti
     .filter((d) => d.kind !== 'image')
     .map((d) => d.content.slice(0, 6000))
     .join('\n');
+  const hasImages = documents.some((d) => d.kind === 'image' || /\.(png|jpe?g|webp)$/i.test(d.path));
 
-  const hasImage = documents.some((d) => d.kind === 'image' || /\.(png|jpe?g|webp)$/i.test(d.path));
-
-  // Software delivery signals
-  if (/readme\.md|spec-?v?\d|package\.json|tsconfig|principles\.md/i.test(allPaths)) {
-    scores['software-delivery'] += 5;
-    reasons['software-delivery'].push('检测到 README / SPEC / 工程配置文件');
+  // Software delivery cues
+  if (/readme\.md|spec-?v?\d|principles\.md|package\.json|changelog/i.test(allPaths)) {
+    scores['software-delivery'] += 6;
+    reasons['software-delivery'].push('检测到 README / SPEC / 工程规格文档结构');
   }
-  if (/`SPEC-\d+`|`verimark\s|\bCLI\b|npm run|TypeScript|Monorepo/i.test(sampleText)) {
-    scores['software-delivery'] += 4;
-    reasons['software-delivery'].push('文本包含规格编号、CLI 命令或工程交付术语');
+  if (/(SPEC-\d+|CLI 命令|npm run|TypeScript|vitest|API 接口)/i.test(sampleText)) {
+    scores['software-delivery'] += 3;
+    reasons['software-delivery'].push('正文包含软件交付、规格编号与 CLI/API 宣称');
   }
 
-  // AIGC creative & historical continuity signals
-  if (/考据|设定|母版|分镜|排雷|角色|storyboard|character-bible|prompt/i.test(allPaths)) {
+  // AIGC creative cues
+  if (/角色|装造|分镜|排雷|母版|考据|剧本|storyboard|character-bible|locked/i.test(allPaths)) {
+    scores['aigc-creative'] += 6;
+    reasons['aigc-creative'].push('文件名命中角色设定/分镜/母版/排雷特征');
+  }
+  if (/(绝对黑名单|X-PROP-|PROP-X|CHAR-|读心术|总结腔|\[史载|\[通说|镜头\d+|旁白|Prompt)/i.test(sampleText)) {
     scores['aigc-creative'] += 5;
-    reasons['aigc-creative'].push('文件名含设定、考据、分镜或角色母版特征');
+    reasons['aigc-creative'].push('正文包含设定黑名单、资产编号或分镜考据标记');
   }
-  if (/绝对黑名单|一票否决|读心术|总结腔|史载|通说|推想|X-PROP-|PROP-X|CHAR-|ComfyUI|镜头|旁白|画面/i.test(sampleText)) {
-    scores['aigc-creative'] += 5;
-    reasons['aigc-creative'].push('内容包含影视/AIGC 设定红线、资产编号或四级考据体系');
-  }
-  if (hasImage && documents.length > 1) {
+  if (hasImages && documents.length > 1) {
     scores['aigc-creative'] += 2;
-    reasons['aigc-creative'].push('包含多模态图文素材');
+    reasons['aigc-creative'].push('项目包同时包含设定文本与图片资产');
   }
 
-  // Academic / homework signals
-  if (/论文|作业|综述|thesis|paper|essay|homework|assignment/i.test(allPaths)) {
-    scores['academic-homework'] += 5;
-    reasons['academic-homework'].push('文件名匹配学术论文或课程作业特征');
+  // Academic homework / thesis cues
+  if (/作业|论文|课题|thesis|essay|homework|assignment|coursework/i.test(allPaths)) {
+    scores['academic-homework'] += 6;
+    reasons['academic-homework'].push('文件名命中课题作业/课程论文特征');
   }
-  if (/摘要|关键词|参考文献|引言|研究方法|实验结果|Abstract|References|Methodology|\[\d+\]/i.test(sampleText)) {
+  if (/(学号|指导教师|课程论文|课题作业|摘要|Abstract|参考文献|References|关键词|Keywords)/i.test(sampleText)) {
     scores['academic-homework'] += 4;
-    reasons['academic-homework'].push('正文含学术结构（摘要/参考文献/编号引文）');
+    reasons['academic-homework'].push('检测到摘要、参考文献或学生课题作业结构');
   }
 
-  // Executive report / delivery acceptance signals
-  if (/汇报|周报|结题|验收|呈报|方案|pitch|report|summary|proposal/i.test(allPaths)) {
+  // Research dossier / anti-echo-chamber cues
+  if (/研报|调研|dossier|briefing|whitepaper|literature|survey|dataset/i.test(allPaths)) {
+    scores['research-dossier'] += 5;
+    reasons['research-dossier'].push('文件名命中调研资料/研究档案特征');
+  }
+  if (/(样本量|对照组|置信区间|原始数据集|统计口径|doi:\s*10\.|arXiv:|研究简报|行业研报|信源溯源)/i.test(sampleText)) {
+    scores['research-dossier'] += 5;
+    reasons['research-dossier'].push('正文包含科研统计口径、样本量或 DOI/arXiv 文献索引');
+  }
+
+  // Executive report cues
+  if (/汇报|周报|月报|季报|报表|复盘|交付|呈报|report|pitch|proposal|deck/i.test(allPaths)) {
+    scores['executive-report'] += 5;
+    reasons['executive-report'].push('文件名命中工作汇报/经营报表/交付呈报特征');
+  }
+  if (/(KPI|OKR|里程碑|验收|营收|毛利率|同比|环比|复盘|ROI|合计|总计|季度汇报|呈报)/i.test(sampleText)) {
     scores['executive-report'] += 4;
-    reasons['executive-report'].push('文件名含汇报、验收或项目总结特征');
-  }
-  if (/项目目标|验收指标|里程碑|完成率|KPI|交付清单|任务书|季度汇报|风险清单|ROI|OKR/i.test(sampleText)) {
-    scores['executive-report'] += 4;
-    reasons['executive-report'].push('内容包含项目目标、里程碑、交付或验收语汇');
+    reasons['executive-report'].push('正文包含经营指标、同比环比、KPI 或验收口径');
   }
 
-  // Article / web essay signals
-  if (/\.html?$/i.test(allPaths) || /article|blog|post|news/i.test(allPaths)) {
-    scores['article-essay'] += 3;
-    reasons['article-essay'].push('输入为网页或通用文章格式');
+  // Pick highest score
+  let best: Exclude<ProfileId, 'custom'> = 'article-essay';
+  let bestScore = scores['article-essay'];
+  for (const key of Object.keys(scores) as Array<Exclude<ProfileId, 'custom'>>) {
+    if (scores[key] > bestScore) {
+      best = key;
+      bestScore = scores[key];
+    }
   }
 
-  const ranked = (Object.entries(scores) as Array<[Exclude<ProfileId, 'custom'>, number]>).sort(
-    (a, b) => b[1] - a[1]
-  );
-
-  const [bestId, bestScore] = ranked[0];
-  const [, secondScore] = ranked[1];
-
-  const finalReasons =
-    reasons[bestId].length > 0
-      ? reasons[bestId]
-      : ['未命中特定专业领域特征，默认采用「文章与网页阅览」通用审查模板'];
+  if (reasons[best].length === 0) {
+    reasons[best].push('通用文章/网页文本结构，默认启用文体自适配与信源层级核查');
+  }
 
   const confidence: ProfileDetectionResult['confidence'] =
-    bestScore >= 6 && bestScore - secondScore >= 2
-      ? 'high'
-      : bestScore >= 3
-        ? 'medium'
-        : 'low';
+    bestScore >= 7 ? 'high' : bestScore >= 4 ? 'medium' : 'low';
 
   return {
-    recommendedProfileId: bestId,
+    recommendedProfileId: best,
     confidence,
-    reasons: finalReasons,
+    reasons: reasons[best],
   };
 }

@@ -1,59 +1,76 @@
 # VeriMark 真实性审查与交付报告
 
-- **报告编号**：`rep_136zxr9`
-- **生成时间**：2026-12-17T07:29:33.316Z
+- **报告编号**：`rep_03opdoe`
+- **生成时间**：2026-12-17T08:03:29.279Z
 - **审查模式**：`full` ｜ **适配模板**：软件与开源项目交付自检（`software-delivery` · 手动指定）
 - **整体三态裁决**：**`PASS`**
+- **体裁与豁免**：技术规格 / 工程文档体裁（严格事实核验）
 - **裁决摘要**：在当前已覆盖检查范围内未发现阻断性冲突或未核高危项。
 
-> 注：依据 VeriMark 诚实度原则，本报告绝不输出伪精确百分制总分，所有发现严格区分「确定性规则实证」「图片元数据」与「BYOK 模型推断」。
+> 注：依据 VeriMark 诚实度原则，本报告绝不输出伪精确百分制总分或伪造 AI 占比，所有发现严格区分「L1 确定性核验」「L2 公开库实查」「L3 写作信号」「图片元数据」与「L4 BYOK 模型推断」。
+
+## 零、30 秒学霸批注总览卡（Executive Scholar Brief）
+
+- **一句话结论**：当前已覆盖规则下整体逻辑平稳（含 0 处具身/自主思考锚点），如需核验外部链接真伪可一键开启 L2 联网验真。
+- **信源成色与回声室态势**：全文未检测到任何外部链接、DOI 或参考文献，事实主张处于“无源闭环”状态。（S0 一手 0 ｜ S1 专业二手 0 ｜ S2 具名专栏 0 ｜ S3 匿名转述 0 ｜ S4 失效/疑假 0）
+- **思考含金量信号对照**：自主/具身思考锚点 0 处 vs 高频模板套话信号 1 处（透明信号，非 AI 率定罪）
+
+### 建议审阅追问清单（拿去就能问透对方）
+1. **如果这篇材料的核心前提有一个关键反例，它最可能出现在哪一环节？本文是否主动给出了反方证据？**
+   - *追问逻辑*：检视论证是否具备可证伪性与反方视角。
 
 ## 一、五类标注结构统计
 
 | 标注分类 | 数量 | 含义说明 |
 |---|---:|---|
-| 已实证 (`verified`) | 18 | 已绑定出处、基准映射或元数据实证 |
-| 缺出处待核 (`unverified`) | 0 | 硬事实断言缺少来源或卷页链接 |
-| 冲突高危 (`conflict`) | 0 | 违背基准红线、文内矛盾或绝对化夸大 |
-| 推断与观点 (`inference`) | 0 | 心理臆断、读心语态或主观升华 |
+| 已实证 / 已附出处 (`verified`) | 26 | 已绑定出处、L2 实查确认、基准映射或元数据实证 |
+| 缺出处待核 (`unverified`) | 0 | 硬事实断言缺少来源、缺基数或统计口径缺项 |
+| 冲突高危 (`conflict`) | 0 | 孤立/伪造引文、算术不平、违背基准红线或绝对化夸大 |
+| 推断与写作信号 (`inference`) | 0 | 心理臆断、模板套话聚集信号或结构缺项 |
 | 来源未明 / 盲区 (`unknown`) | 0 | 图片元数据缺失或引用文件缺失 |
 
 ## 三、逐条审查发现（带精确锚点定位）
 
 ### [已实证 · INFO] 已绑定出处 / 可追溯依据
-- **位置**：`README.md` 第 10 行（锚点 `anc_15kzxxc`）｜ **来源**：`deterministic`
-- **原文摘录**：> AI 时代产出大增，但人很难逐句复核海量内容。
-- **判定依据**：该陈述已附带明确引用标记（[docs/PRINCIPLES.md](docs/PRINCIPLES.md)），支持直接回溯核验。
+- **位置**：`README.md` 第 10 行（锚点 `anc_0o55mhf`）｜ **来源**：`deterministic`
+- **原文摘录**：> AI 时代交付物产出大增，但审阅者的注意力极其稀缺。
+- **判定依据**：该陈述已附带明确本地/原典引用标记（[docs/PRINCIPLES.md](docs/PRINCIPLES.md)），支持直接回溯核验。
 - **关联证据**：[docs/PRINCIPLES.md](docs/PRINCIPLES.md)
 
 ### [已实证 · INFO] 已绑定出处 / 可追溯依据
-- **位置**：`README.md` 第 10 行（锚点 `anc_0coy0k8`）｜ **来源**：`deterministic`
-- **原文摘录**：> `VeriMark` 围绕四条工程原则构建（完整原则见 [docs/PRINCIPLES.md](docs/PRINCIPLES.md)）：
-- **判定依据**：该陈述已附带明确引用标记（[docs/PRINCIPLES.md](docs/PRINCIPLES.md)），支持直接回溯核验。
+- **位置**：`README.md` 第 10 行（锚点 `anc_02d53y2`）｜ **来源**：`deterministic`
+- **原文摘录**：> `VeriMark` 严格遵守七条工程红线（完整原则见 [docs/PRINCIPLES.md](docs/PRINCIPLES.md)）：
+- **判定依据**：该陈述已附带明确本地/原典引用标记（[docs/PRINCIPLES.md](docs/PRINCIPLES.md)），支持直接回溯核验。
 - **关联证据**：[docs/PRINCIPLES.md](docs/PRINCIPLES.md)
 
 ### [已实证 · INFO] 已绑定出处 / 可追溯依据
-- **位置**：`README.md` 第 105 行（锚点 `anc_0bk3a3t`）｜ **来源**：`deterministic`
-- **原文摘录**：> 本仓库根目录的 [.verimark/](.verimark/) 目录由 `verimark self-check` 对本仓库自身实时运行生成，以 [docs/SPEC-v0.1.md](docs/SPEC-v0.1.md) 和 [docs/PRINCIPLES.md](docs/PRINCIPLES.md) 为基准，反向核验本 README 宣称的命令与功能映射，并诚实记录了 V0.1 的已知能力边界（如暂不支持 Word/PDF 复杂排版解析与扫描件 OCR、图片暂未做像素级视觉语义审图）。
-- **判定依据**：该陈述已附带明确引用标记（[docs/SPEC-v0.1.md](docs/SPEC-v0.1.md)、[docs/PRINCIPLES.md](docs/PRINCIPLES.md)），支持直接回溯核验。
-- **关联证据**：[docs/SPEC-v0.1.md](docs/SPEC-v0.1.md)；[docs/PRINCIPLES.md](docs/PRINCIPLES.md)
+- **位置**：`README.md` 第 25 行（锚点 `anc_16m5aio`）｜ **来源**：`deterministic`
+- **原文摘录**：> | **高管审呈送汇报** | `executive-report` | 表格分项加总算术硬验算 + 缺分母高增长率陷阱（见 [q4-exec-briefing.md](examples/sample-executive-deck/q4-exec-briefing.md)）+ 计划冒充完成 + **会上 Top 3 灵魂拷问** |
+- **判定依据**：该陈述已附带明确本地/原典引用标记（[q4-exec-briefing.md](examples/sample-executive-deck/q4-exec-briefing.md)），支持直接回溯核验。
+- **关联证据**：[q4-exec-briefing.md](examples/sample-executive-deck/q4-exec-briefing.md)
 
 ### [已实证 · INFO] 已绑定出处 / 可追溯依据
-- **位置**：`README.md` 第 108 行（锚点 `anc_1mctess`）｜ **来源**：`deterministic`
+- **位置**：`README.md` 第 130 行（锚点 `anc_18umirh`）｜ **来源**：`deterministic`
+- **原文摘录**：> 本仓库根目录的 [.verimark/](.verimark/) 目录由 `verimark self-check` 对本仓库自身实时运行生成，以 [docs/SPEC-v0.1.md](docs/SPEC-v0.1.md)、[docs/SPEC-v0.2.md](docs/SPEC-v0.2.md) 和 [docs/PRINCIPLES.md](docs/PRINCIPLES.md) 为基准，反向核验本 README 宣称的命令与实现映射，并诚实记录当前能力边界（如扫描版图片型 PDF 暂未集成 OCR、图片暂未做像素级视觉语义审图）：
+- **判定依据**：该陈述已附带明确本地/原典引用标记（[docs/SPEC-v0.1.md](docs/SPEC-v0.1.md)、[docs/SPEC-v0.2.md](docs/SPEC-v0.2.md)），支持直接回溯核验。
+- **关联证据**：[docs/SPEC-v0.1.md](docs/SPEC-v0.1.md)；[docs/SPEC-v0.2.md](docs/SPEC-v0.2.md)；[docs/PRINCIPLES.md](docs/PRINCIPLES.md)
+
+### [已实证 · INFO] 已绑定出处 / 可追溯依据
+- **位置**：`README.md` 第 132 行（锚点 `anc_1przbyf`）｜ **来源**：`deterministic`
 - **原文摘录**：> - [.verimark/audit-report.md](.verimark/audit-report.md)
-- **判定依据**：该陈述已附带明确引用标记（[.verimark/audit-report.md](.verimark/audit-report.md)），支持直接回溯核验。
+- **判定依据**：该陈述已附带明确本地/原典引用标记（[.verimark/audit-report.md](.verimark/audit-report.md)），支持直接回溯核验。
 - **关联证据**：[.verimark/audit-report.md](.verimark/audit-report.md)
 
 ### [已实证 · INFO] 已绑定出处 / 可追溯依据
-- **位置**：`README.md` 第 109 行（锚点 `anc_1uu9dlg`）｜ **来源**：`deterministic`
+- **位置**：`README.md` 第 133 行（锚点 `anc_1f48dx3`）｜ **来源**：`deterministic`
 - **原文摘录**：> - [.verimark/effective-overrides.md](.verimark/effective-overrides.md)
-- **判定依据**：该陈述已附带明确引用标记（[.verimark/effective-overrides.md](.verimark/effective-overrides.md)），支持直接回溯核验。
+- **判定依据**：该陈述已附带明确本地/原典引用标记（[.verimark/effective-overrides.md](.verimark/effective-overrides.md)），支持直接回溯核验。
 - **关联证据**：[.verimark/effective-overrides.md](.verimark/effective-overrides.md)
 
 ### [已实证 · INFO] 已绑定出处 / 可追溯依据
-- **位置**：`README.md` 第 110 行（锚点 `anc_10qqmsz`）｜ **来源**：`deterministic`
+- **位置**：`README.md` 第 134 行（锚点 `anc_0jwm1s1`）｜ **来源**：`deterministic`
 - **原文摘录**：> - [.verimark/human-signoff.md](.verimark/human-signoff.md)
-- **判定依据**：该陈述已附带明确引用标记（[.verimark/human-signoff.md](.verimark/human-signoff.md)），支持直接回溯核验。
+- **判定依据**：该陈述已附带明确本地/原典引用标记（[.verimark/human-signoff.md](.verimark/human-signoff.md)），支持直接回溯核验。
 - **关联证据**：[.verimark/human-signoff.md](.verimark/human-signoff.md)
 
 ### [已实证 · INFO] 规格已映射实证（SPEC-01）
@@ -128,12 +145,54 @@
 - **判定依据**：SPEC-12 对应的全部实现载体均已在当前仓库中定位核验。
 - **关联证据**：packages/cli/src/index.ts；.verimark/
 
+### [已实证 · INFO] 规格已映射实证（SPEC-13）
+- **位置**：`docs/SPEC-v0.2.md` 第 9 行（锚点 `anc_1dnwtlx`）｜ **来源**：`deterministic`
+- **原文摘录**：> | `SPEC-13` | 文体识别与艺术性豁免 | 自动识别文档文体（硬事实/学术/评论/文学创作/技术规格）与句子话语模态（事实断言/观点论证/文学修辞），在文学与评论体裁中豁免修辞夸张与叙事心理描写，仅对可证伪事实宣称施加硬验真。 | `packages/core/src/genre.ts` |
+- **判定依据**：SPEC-13 对应的全部实现载体均已在当前仓库中定位核验。
+- **关联证据**：packages/core/src/genre.ts
+
+### [已实证 · INFO] 规格已映射实证（SPEC-14）
+- **位置**：`docs/SPEC-v0.2.md` 第 10 行（锚点 `anc_0n3c43y`）｜ **来源**：`deterministic`
+- **原文摘录**：> | `SPEC-14` | 信源层级与反回声室 | 评估网页/文档信源的可追溯层级（`S0` 一手原典至 `S4` 失效/悬空/伪造），检测匿名转述与二手回声室风险；未联网实查的链接与脚注不得冒充“已实证”，须如实标注为“已附出处·待核验”。 | `packages/core/src/source-provenance.ts` |
+- **判定依据**：SPEC-14 对应的全部实现载体均已在当前仓库中定位核验。
+- **关联证据**：packages/core/src/source-provenance.ts
+
+### [已实证 · INFO] 规格已映射实证（SPEC-15）
+- **位置**：`docs/SPEC-v0.2.md` 第 11 行（锚点 `anc_12qn2md`）｜ **来源**：`deterministic`
+- **原文摘录**：> | `SPEC-15` | 四大真实场景深度规则 | 针对网页文章、教授审学生作业（引文闭环 + AI 模板套话 vs 自主思考锚点 + 口试追问）、科研员反回声室资料（新增 `research-dossier` 模板 + 统计口径/样本量缺口检测）、高管汇报（表格/文本算术求和与缺分母增长率陷阱检测 + Top 3 灵魂拷问）提供差异化规则与学霸眉批。 | `packages/core/src/deterministic-engine.ts`, `packages/core/src/scholar-notes.ts`, `profiles/research-dossier.json` |
+- **判定依据**：SPEC-15 对应的全部实现载体均已在当前仓库中定位核验。
+- **关联证据**：packages/core/src/deterministic-engine.ts；packages/core/src/scholar-notes.ts；profiles/research-dossier.json
+
+### [已实证 · INFO] 规格已映射实证（SPEC-16）
+- **位置**：`docs/SPEC-v0.2.md` 第 12 行（锚点 `anc_0qumtjx`）｜ **来源**：`deterministic`
+- **原文摘录**：> | `SPEC-16` | L2 免费公开库联网验真 | 默认离线秒出初审，提供可选开启的 L2 联网验真器（零 API Key）：调用 Crossref / OpenAlex / arXiv 核验学术 DOI 与论文真实性，执行 SSRF 安全的 URL 存活与页面作者/出处元信息探测。 | `packages/core/src/live-verifier.ts` |
+- **判定依据**：SPEC-16 对应的全部实现载体均已在当前仓库中定位核验。
+- **关联证据**：packages/core/src/live-verifier.ts
+
+### [已实证 · INFO] 规格已映射实证（SPEC-17）
+- **位置**：`docs/SPEC-v0.2.md` 第 13 行（锚点 `anc_06k3ism`）｜ **来源**：`deterministic`
+- **原文摘录**：> | `SPEC-17` | `.docx` / `.pdf` 解析与原生批注版导出 | 支持读取 Word（`.docx`）与 PDF（`.pdf`）原文，并可非破坏性另存为带 Word 原生右侧批注（`word/comments.xml`）的 `*.verimark-annotated.docx` 与带原生 PDF 批注便签/摘要页的 `*.verimark-annotated.pdf`。 | `packages/core/src/office-formats.ts`, `packages/cli/src/pdf-reader.ts` |
+- **判定依据**：SPEC-17 对应的全部实现载体均已在当前仓库中定位核验。
+- **关联证据**：packages/core/src/office-formats.ts；packages/cli/src/pdf-reader.ts
+
+### [已实证 · INFO] 规格已映射实证（SPEC-18）
+- **位置**：`docs/SPEC-v0.2.md` 第 14 行（锚点 `anc_0kg0jk9`）｜ **来源**：`deterministic`
+- **原文摘录**：> | `SPEC-18` | 清北学霸笔记式外挂 UX | Web 工作台与 Chrome MV3 插件同步升级为“30 秒学霸总览卡 + 双栏原文/侧边精炼眉批 + 关键追问清单 + 一键另存离线/原生批注版”。 | `packages/web/src/app.ts`, `packages/extension/src/content.ts` |
+- **判定依据**：SPEC-18 对应的全部实现载体均已在当前仓库中定位核验。
+- **关联证据**：packages/web/src/app.ts；packages/extension/src/content.ts
+
+### [已实证 · INFO] 规格已映射实证（SPEC-19）
+- **位置**：`docs/SPEC-v0.2.md` 第 15 行（锚点 `anc_1guz95e`）｜ **来源**：`deterministic`
+- **原文摘录**：> | `SPEC-19` | GitHub Action 自动外骨骼巡检 | 提供可复用 Composite Action 与仓库巡检 Workflow，在 Push/PR 自动执行 `verimark inspect` / `self-check`，输出三态裁决与学霸眉批到 Job Summary / PR 评论并归档 `.verimark/`。 | `action.yml`, `.github/workflows/verimark-audit.yml` |
+- **判定依据**：SPEC-19 对应的全部实现载体均已在当前仓库中定位核验。
+- **关联证据**：action.yml；.github/workflows/verimark-audit.yml
+
 ## 四、审查覆盖范围与盲区自检（强制声明）
 
 ### 本次已覆盖
-- 离线确定性断言、引文绑定、绝对化措辞与文内数值自洽检查（覆盖 3 份文本文档）
+- L1 离线确定性核验：文体模态分流（技术规格 / 工程文档体裁）、信源层级初评（S0–S4）、引文闭环、算术/分母自洽与文内矛盾检查（覆盖 4 份文本文档）
 - 高权威基准红线/黑名单反向回扫与跨文档一致性比对
 
 ### 本次未覆盖 / 能力边界
-- 未配置 BYOK 大模型 API：未执行深层语义逻辑核查、隐性语境冲突推理与反方压力测试。
-- 未开启实时联网检索：外部史料、论文原文与实时数据真伪需点击卡片内的检索链接或开启联网 API 后进一步考据。
+- 未开启 L2 免费公开库联网验真：文内 DOI/参考文献/URL 仅完成离线结构与域名初评，点击「联网验真」可零 API Key 实查 Crossref/OpenAlex/arXiv 与链接存活。
+- 未配置 BYOK 大模型 API：未执行 L4 深层语义逻辑核查、隐性语境冲突推理与反方压力测试。

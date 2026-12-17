@@ -1,12 +1,13 @@
 {
   "name": "@verimark/cli",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "bin": {
     "verimark": "./dist/index.js"
   },
   "dependencies": {
-    "@verimark/core": "*"
+    "@verimark/core": "*",
+    "pdfjs-dist": "^6.5.438"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json"

@@ -3,14 +3,19 @@ import {
   buildDeterministicRewrites,
   buildResearchQueries,
   computeCountsAndVerdict,
+  createMinimalDocxFromMarkdown,
   createPatchFromAnnotation,
   detectProjectProfile,
   enrichReportWithByok,
+  exportAnnotatedDocx,
+  exportAnnotatedPdf,
   getProfile,
   inferAuthorityTier,
   inferDocumentKind,
   inspectDocumentsStream,
   listProfiles,
+  parseDocxBytes,
+  renderAnnotatedMarkdown,
   renderAuditReportMarkdown,
   renderEffectiveOverridesMarkdown,
   renderHumanSignoffMarkdown,
@@ -22,6 +27,7 @@ import {
   type ByokConfig,
   type ByokProvider,
   type ClaimStatus,
+  type DocumentGenre,
   type ExoskeletonPatch,
   type InputDocument,
   type InspectionReport,
@@ -30,7 +36,7 @@ import {
   type RewriteOption,
 } from '@verimark/core';
 
-type AnnotationVisualStyle = 'underline' | 'badge' | 'margin';
+type AnnotationVisualStyle = 'scholar' | 'underline' | 'badge' | 'margin';
 type FullPerspective = 'remediation' | 'executive' | 'downstream';
 type ActiveActionTab = 'none' | 'verify' | 'rewrite' | 'patch';
 
@@ -39,7 +45,7 @@ interface StudioSample {
   name: string;
   description: string;
   mode: AuditMode;
-  profileId: ProfileId;
+  profileId: ProfileId | 'auto';
   documents: InputDocument[];
   workspaceFiles?: string[];
   knownCommands?: string[];
@@ -48,9 +54,9 @@ interface StudioSample {
 const STATUS_META: Record<ClaimStatus, { label: string; short: string; color: string }> = {
   conflict: { label: '冲突高危', short: '冲突', color: '#b42318' },
   unverified: { label: '缺出处待核', short: '待核', color: '#9c5700' },
-  inference: { label: '推断与观点', short: '推断', color: '#473996' },
+  inference: { label: '推断/信号', short: '信号', color: '#473996' },
   unknown: { label: '来源未明 / 盲区', short: '未明', color: '#4b5563' },
-  verified: { label: '已实证', short: '实证', color: '#1b6b46' },
+  verified: { label: '已实证/已附出处', short: '出处', color: '#1b6b46' },
 };
 
 const PATCH_META: Record<PatchType, string> = {
@@ -61,31 +67,34 @@ const PATCH_META: Record<PatchType, string> = {
 };
 
 const FALLBACK_LITE_SAMPLE: StudioSample = {
-  id: 'builtin-report',
-  name: '工作汇报 / 文章实时体检（默认示例）',
-  description: '包含已绑定出处、缺出处年代数据、绝对化夸大、读心揣测及文内数值冲突',
+  id: 'builtin-homework',
+  name: '🎓 教授审学生课题作业（真假 DOI + 孤立引文 + 思考含金量）',
+  description: '包含真实 DOI、疑似 AI 编造假 DOI、悬空引文 [4]、模板套话与学生自主实测反例',
   mode: 'lite',
-  profileId: 'auto',
+  profileId: 'academic-homework',
   documents: [
     {
-      path: 'q4-project-report.md',
+      path: 'student-essay.md',
       kind: 'markdown',
-      tier: 'tier3_summary',
-      content: `# 2026 年度文化数字化项目阶段汇报
+      tier: 'tier2_deliverable',
+      content: `# 课题作业：生成式人工智能对高校本科生信息检索行为的影响初探
 
-## 一、项目推进概况
-根据国家统计局公开数据（https://www.stats.gov.cn/），数字文化内容消费在近年保持稳健增长。
-本项目组共规划 12 个核心示范单元，截至 2026 年 11 月已全部完成上线验收，实现 100% 覆盖且零误差。
+**课程名称**：数字媒介与研究方法 ｜ **提交日期**：2026 年 11 月
 
-## 二、典型案例与历史考据进展
-研究表明，超过 83.6% 的年轻读者更偏好结合互动标注的古典名篇重读体验。
-据史料记载，北魏太和十八年朝廷曾颁布《边塞军户考校令》以规范边防征发制度。
-项目组前期调研显示，团队人员一共 12 项核心指标已完成初审，但后文附表统计当前项目组仅完成了 8 项核心指标。
-他在撰写初稿时心里清楚，读者其实并不在乎史料卷次，只在乎情绪是否足够饱满。
+## 摘要
+近年来，大语言模型迅速普及。综上所述，生成式人工智能在高等教育中是一把双刃剑，既有机遇也有挑战。值得注意的是，已有研究表明超过 82% 的本科生每天使用大模型辅助写作业，且学习效率显著提升 [4]。
 
-## 三、下一步安排
-我后来才明白，技术工具真正的价值不在于替代作者思考，而在于替人守住判断边界。
-具体验收细则见 [docs/acceptance-checklist.md](docs/acceptance-checklist.md)。`,
+## 一、文献综述与实证观察
+Bender 等人在 2021 年指出了大语言模型规模扩张带来的风险与“随机鹦鹉”现象 [1]。另一项研究声称大模型已在 2025 年全面替代了传统图书馆数据库检索，但该说法缺乏一手数据 [2]。
+
+然而，在本次实测中，我对本院 38 名大二学生进行了为期 3 周的检索任务追踪；控制学科变量后，反直觉的是：高分作业组并不是用 AI 生成正文最多的组，而是把 AI 当成反方质疑器并手动回查一手论文的组。失败样本表明，盲目采信模型给出的参考文献会导致 40% 以上的引用失真。
+
+## 二、小结
+不可否认的是，我们需要以辩证的眼光看待技术进步，为教育高质量发展注入强劲动力。
+
+## 参考文献
+[1] Bender, E. M., Gebru, T., McMillan-Major, A., & Shmitchell, S. (2021). On the Dangers of Stochastic Parrots: Can Language Models Be Too Big? Proceedings of FAccT 2021. doi:10.1145/3442188.3445922
+[2] Zhang, L., & Phantom, X. (2025). Complete Replacement of Academic Libraries by Generative AI. Journal of Imaginary Studies, 19(4), 101-120. doi:10.9999/verimark.nonexistent.2025.0042`,
     },
   ],
 };
@@ -94,6 +103,7 @@ const FALLBACK_LITE_SAMPLE: StudioSample = {
 const state: {
   mode: AuditMode;
   profileId: ProfileId | 'auto';
+  genre: DocumentGenre | 'auto';
   recommendedProfileId: ProfileId;
   detectionReasons: string[];
   disabledRuleIds: Set<string>;
@@ -107,6 +117,7 @@ const state: {
   report: InspectionReport | null;
   liveAnnotations: AnnotationItem[];
   isRunning: boolean;
+  isLiveVerifying: boolean;
   stageMessage: string;
   visualStyle: AnnotationVisualStyle;
   statusFilter: ClaimStatus | 'all';
@@ -125,7 +136,8 @@ const state: {
 } = {
   mode: 'lite',
   profileId: 'auto',
-  recommendedProfileId: 'executive-report',
+  genre: 'auto',
+  recommendedProfileId: 'academic-homework',
   detectionReasons: [],
   disabledRuleIds: new Set<string>(),
   customRedlinesText: '',
@@ -136,8 +148,9 @@ const state: {
   report: null,
   liveAnnotations: [],
   isRunning: false,
+  isLiveVerifying: false,
   stageMessage: '就绪',
-  visualStyle: 'underline',
+  visualStyle: 'scholar',
   statusFilter: 'all',
   selectedAnnId: null,
   actionTab: 'none',
@@ -216,6 +229,27 @@ function downloadTextFile(filename: string, content: string, mime = 'text/plain;
   URL.revokeObjectURL(url);
 }
 
+function downloadBinaryFile(filename: string, bytes: Uint8Array, mime: string): void {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  const blob = new Blob([copy.buffer], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function uint8ToBase64(bytes: Uint8Array): string {
+  let bin = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
 async function runInspection(): Promise<void> {
   if (state.documents.length === 0) {
     showToast('请先输入或上传至少一份文档或图片');
@@ -226,7 +260,7 @@ async function runInspection(): Promise<void> {
   state.liveAnnotations = [];
   state.selectedAnnId = null;
   state.actionTab = 'none';
-  state.stageMessage = '正在分析文档结构与自适应模板...';
+  state.stageMessage = '正在分析文档体裁、信源层级与自适应模板...';
   refreshAutoProfile();
   render();
 
@@ -241,6 +275,7 @@ async function runInspection(): Promise<void> {
     const gen = inspectDocumentsStream(state.documents, {
       mode: state.mode,
       profileId: state.profileId,
+      genre: state.genre,
       disabledRuleIds: [...state.disabledRuleIds],
       customRedlines,
       customLlmInstruction: state.customLlmInstruction || undefined,
@@ -480,6 +515,58 @@ async function handleFileUploads(files: FileList, forceBaseline: boolean): Promi
       };
       state.documents = [...state.documents.filter((d) => d.path !== doc.path), doc];
       state.activeDocPath = doc.path;
+    } else if (ext === 'docx') {
+      const arrayBuf = await file.arrayBuffer();
+      const bytes = new Uint8Array(arrayBuf);
+      try {
+        const parsed = parseDocxBytes(bytes);
+        const doc: InputDocument = {
+          path: file.name,
+          content: parsed.markdown,
+          kind: 'docx',
+          tier: forceBaseline ? 'tier0_baseline' : inferAuthorityTier(file.name, parsed.markdown),
+          bytes,
+        };
+        state.documents = [...state.documents.filter((d) => d.path !== doc.path), doc];
+        if (!forceBaseline) state.activeDocPath = doc.path;
+        showToast(`已解析 Word 文档（${parsed.paragraphCount} 段 / ${parsed.tableCount} 表），支持另存原生批注版 .docx`);
+      } catch (err) {
+        showToast(`Word 解析失败：${err instanceof Error ? err.message : String(err)}`);
+      }
+    } else if (ext === 'pdf') {
+      const arrayBuf = await file.arrayBuffer();
+      const bytes = new Uint8Array(arrayBuf);
+      if (!state.serverOnline) {
+        showToast('解析 PDF 请通过本地 `verimark studio` 启动工作台（或使用 CLI `verimark inspect file.pdf --export-annotated`）');
+        continue;
+      }
+      try {
+        const res = await fetch('/api/parse-document', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: file.name, base64: uint8ToBase64(bytes) }),
+        });
+        const data = (await res.json()) as {
+          content?: string;
+          pageCount?: number;
+          pageStarts?: number[];
+          error?: string;
+        };
+        if (!res.ok || !data.content) throw new Error(data.error ?? `HTTP ${res.status}`);
+        const doc: InputDocument = {
+          path: file.name,
+          content: data.content,
+          kind: 'pdf',
+          tier: forceBaseline ? 'tier0_baseline' : inferAuthorityTier(file.name, data.content),
+          bytes,
+          pageStarts: data.pageStarts,
+        };
+        state.documents = [...state.documents.filter((d) => d.path !== doc.path), doc];
+        if (!forceBaseline) state.activeDocPath = doc.path;
+        showToast(`已解析 PDF 文档（共 ${data.pageCount ?? '?'} 页），支持另存原生批注版 .pdf`);
+      } catch (err) {
+        showToast(`PDF 解析失败：${err instanceof Error ? err.message : String(err)}`);
+      }
     } else {
       const content = await file.text();
       const doc: InputDocument = {
@@ -506,7 +593,7 @@ async function handleFetchUrl(): Promise<void> {
     showToast('直接抓取网页需启动本地 `verimark studio` 服务（或使用 Chrome 插件原型在目标网页原地开启）');
     return;
   }
-  state.stageMessage = '正在抓取网页正文...';
+  state.stageMessage = '正在抓取网页正文与信源元信息...';
   render();
   try {
     const res = await fetch('/api/fetch-url', {
@@ -514,16 +601,27 @@ async function handleFetchUrl(): Promise<void> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url }),
     });
-    const data = (await res.json()) as { title?: string; content?: string; error?: string };
+    const data = (await res.json()) as {
+      title?: string;
+      author?: string;
+      platform?: string;
+      publishedAt?: string;
+      content?: string;
+      error?: string;
+    };
     if (!res.ok || !data.content) {
       throw new Error(data.error ?? `HTTP ${res.status}`);
     }
     const cleanName = `${(data.title ?? 'webpage').replace(/[\\/:*?"<>|]/g, '_').slice(0, 36)}.md`;
     const doc: InputDocument = {
       path: cleanName,
-      content: `# ${data.title ?? url}\n> 来源 URL：${url}\n\n${data.content}`,
+      content: `# ${data.title ?? url}\n> 来源 URL：${url}${data.author ? ` ｜ 作者：${data.author}` : ''}${data.platform ? ` ｜ 平台：${data.platform}` : ''}\n\n${data.content}`,
       kind: 'markdown',
       tier: 'tier2_deliverable',
+      sourceUrl: url,
+      sourceAuthor: data.author,
+      sourcePlatform: data.platform,
+      sourcePublishedAt: data.publishedAt,
     };
     state.documents = state.mode === 'lite' ? [doc] : [...state.documents.filter((d) => d.path !== doc.path), doc];
     state.activeDocPath = doc.path;
@@ -536,11 +634,90 @@ async function handleFetchUrl(): Promise<void> {
   }
 }
 
+async function handleLiveVerification(): Promise<void> {
+  if (!state.report) return;
+  if (!state.serverOnline) {
+    showToast('L2 联网验真需连接本地 `verimark studio` 后端（防浏览器 CORS 拦截 Crossref/URL 探测）');
+    return;
+  }
+  state.isLiveVerifying = true;
+  state.stageMessage = '正在调用 Crossref / OpenAlex / arXiv 与 URL 存活探测（零 API Key）...';
+  render();
+  try {
+    const payloadDocs = state.documents.map((d) => ({
+      path: d.path,
+      content: d.content,
+      kind: d.kind,
+      tier: d.tier,
+      sourceUrl: d.sourceUrl,
+      sourceAuthor: d.sourceAuthor,
+      sourcePlatform: d.sourcePlatform,
+    }));
+    const res = await fetch('/api/verify-live', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ report: state.report, documents: payloadDocs, maxChecks: 10 }),
+    });
+    const data = (await res.json()) as { report?: InspectionReport; error?: string };
+    if (!res.ok || !data.report) throw new Error(data.error ?? `HTTP ${res.status}`);
+    state.report = data.report;
+    state.liveAnnotations = data.report.annotations;
+    state.stageMessage = `L2 联网验真完成 · 已实查 ${data.report.coverage.liveCheckedSources} 条信源`;
+    showToast(`已完成 L2 公开库联网验真（共实查 ${data.report.coverage.liveCheckedSources} 条 DOI/文献/链接）`);
+  } catch (err) {
+    showToast(`L2 联网验真失败：${err instanceof Error ? err.message : String(err)}`);
+  } finally {
+    state.isLiveVerifying = false;
+    render();
+  }
+}
+
+async function handleExportAnnotatedCopy(format: 'docx' | 'pdf' | 'md'): Promise<void> {
+  if (!state.report) return;
+  const activeDoc = state.documents.find((d) => d.path === state.activeDocPath) ?? state.documents[0];
+  const stem = (activeDoc?.path ?? 'document').replace(/\.[^.]+$/, '');
+
+  try {
+    if (format === 'docx') {
+      const originalBytes =
+        activeDoc?.kind === 'docx' && activeDoc.bytes
+          ? activeDoc.bytes
+          : createMinimalDocxFromMarkdown(activeDoc?.content ?? state.report.primaryDocument?.content ?? '', stem);
+      const outBytes = exportAnnotatedDocx(originalBytes, state.report, activeDoc?.path);
+      downloadBinaryFile(
+        `${stem}.verimark-annotated.docx`,
+        outBytes,
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      );
+      showToast(`已另存带 Word 原生批注的副本：${stem}.verimark-annotated.docx（原件零改动）`);
+      return;
+    }
+
+    if (format === 'pdf') {
+      if (!activeDoc || activeDoc.kind !== 'pdf' || !activeDoc.bytes) {
+        showToast('请先上传原始 PDF 文件再导出原生批注版 .pdf');
+        return;
+      }
+      const outBytes = await exportAnnotatedPdf(activeDoc.bytes, state.report, activeDoc.path);
+      downloadBinaryFile(`${stem}.verimark-annotated.pdf`, outBytes, 'application/pdf');
+      showToast(`已另存带 PDF 原生批注便签的副本：${stem}.verimark-annotated.pdf（原排版零改动）`);
+      return;
+    }
+
+    const md = renderAnnotatedMarkdown(state.report, activeDoc?.path);
+    downloadTextFile(`${stem}.verimark-annotated.md`, md, 'text/markdown;charset=utf-8');
+    showToast(`已另存学霸眉批版 Markdown：${stem}.verimark-annotated.md`);
+  } catch (err) {
+    showToast(`另存批注版失败：${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 function loadSample(sampleId: string): void {
   const sample = state.samples.find((s) => s.id === sampleId);
   if (!sample) return;
   state.mode = sample.mode;
   state.profileId = sample.profileId;
+  state.genre = 'auto';
   state.documents = sample.documents.map((d) => ({ ...d }));
   state.workspaceFiles = sample.workspaceFiles;
   state.knownCommands = sample.knownCommands;
@@ -690,9 +867,18 @@ function renderDocumentCanvas(): string {
         ? `<span class="margin-dot" data-select-ann="${topAnn.id}" style="background:${STATUS_META[topAnn.status].color}" title="${esc(topAnn.title)}"></span>`
         : '';
 
+      const cornellNote = lineAnns
+        .slice(0, 2)
+        .map(
+          (a) =>
+            `<div class="cornell-note cn-${a.status}" data-select-ann="${a.id}" style="margin-bottom:4px;" title="点击右侧展开证据与改写">${esc(a.marginNote ?? a.title)}</div>`
+        )
+        .join('');
+
       return `<div class="doc-line ${isSelected ? 'active-line' : ''}" id="doc-line-${lno}">
         <span class="line-num">${lno}</span>
         <span class="line-text">${inner || '&nbsp;'}</span>
+        <span class="cornell-slot">${cornellNote}</span>
         <span class="margin-dot-slot">${marginDot}</span>
       </div>`;
     })
@@ -710,6 +896,94 @@ function renderDocumentCanvas(): string {
       <div class="reader-canvas style-${state.visualStyle}" id="readerCanvas">${linesHtml}</div>
       <div class="minimap" title="文档风险热力导航（点击跳转）">${minimapTicks}</div>
     </div>
+  `;
+}
+
+function renderScholarCard(report: InspectionReport): string {
+  const s = report.scholarSummary;
+  const st = s.sourceTierCounts;
+  const thinkingHtml =
+    s.originalThinkingAnchors.length > 0 || s.aiTemplateSignals.length > 0
+      ? `<div class="thinking-strip">
+          <span class="tier-chip tier-s0">💡 自主/具身思考锚点：${s.originalThinkingAnchors.length} 处</span>
+          <span class="tier-chip ${s.aiTemplateSignals.length >= 2 ? 'tier-s3' : ''}">💭 高频模板套话信号：${s.aiTemplateSignals.length} 处</span>
+        </div>
+        ${
+          s.originalThinkingAnchors.length > 0
+            ? `<div class="muted" style="font-size:11.5px;margin-top:6px;">
+                <strong>自主思考亮点摘录（L${s.originalThinkingAnchors[0].line}）：</strong>「${esc(s.originalThinkingAnchors[0].quote.slice(0, 72))}…」 — ${esc(s.originalThinkingAnchors[0].reason)}
+              </div>`
+            : ''
+        }`
+      : '';
+
+  return `
+    <section class="scholar-card fade-in">
+      <div class="scholar-header">
+        <div class="scholar-title-row">
+          <strong style="font-size:15px;">清北学霸 30 秒批注总览卡</strong>
+          <span class="genre-pill">${esc(s.genreLabel)}</span>
+          ${
+            s.rhetoricExemptionActive
+              ? `<span class="exempt-pill">文学修辞已豁免（保护 ${report.coverage.exemptedLiterarySentences} 句）</span>`
+              : `<span class="tier-chip">严格事实核验模式</span>`
+          }
+          ${
+            report.coverage.liveVerificationUsed
+              ? `<span class="exempt-pill">🌐 L2 公开库已实查 ${report.coverage.liveCheckedSources} 源</span>`
+              : ''
+          }
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <select id="genreSelect" aria-label="切换文体与修辞豁免" style="font-size:12px;">
+            <option value="auto" ${state.genre === 'auto' ? 'selected' : ''}>文体：自动识别</option>
+            <option value="hard_fact_report" ${state.genre === 'hard_fact_report' ? 'selected' : ''}>硬事实 / 报表（严查）</option>
+            <option value="academic_paper" ${state.genre === 'academic_paper' ? 'selected' : ''}>学术论文 / 作业</option>
+            <option value="opinion_commentary" ${state.genre === 'opinion_commentary' ? 'selected' : ''}>观点评论（豁免修辞）</option>
+            <option value="literary_creative" ${state.genre === 'literary_creative' ? 'selected' : ''}>文学散文 / 创作（豁免修辞）</option>
+            <option value="technical_spec" ${state.genre === 'technical_spec' ? 'selected' : ''}>技术规格 / 工程</option>
+          </select>
+          <button class="btn btn-sm btn-primary" id="btnLiveVerify" ${state.isLiveVerifying ? 'disabled' : ''} title="零 API Key 调用 Crossref / OpenAlex / arXiv 与 URL 存活探测">
+            ${state.isLiveVerifying ? '正在 L2 联网验真...' : '🌐 一键 L2 联网验真（免费公开库）'}
+          </button>
+        </div>
+      </div>
+
+      <div style="font-size:14px;font-weight:600;color:var(--ink-primary);">${esc(s.oneLineVerdict)}</div>
+
+      <div class="scholar-grid">
+        <div class="scholar-box">
+          <div style="font-weight:600;font-size:12.5px;">信源成色评级（S0–S4）与回声室态势</div>
+          <div class="source-tier-strip">
+            <span class="tier-chip tier-s0">S0 一手原典 (${st.S0_primary})</span>
+            <span class="tier-chip">S1 专业二手 (${st.S1_reputable_secondary})</span>
+            <span class="tier-chip">S2 具名专栏 (${st.S2_named_opinion})</span>
+            <span class="tier-chip ${st.S3_anonymous_echo > 0 ? 'tier-s3' : ''}">S3 匿名/转述 (${st.S3_anonymous_echo})</span>
+            <span class="tier-chip ${st.S4_broken_or_fabricated > 0 ? 'tier-s4' : ''}">S4 失效/疑假 (${st.S4_broken_or_fabricated})</span>
+          </div>
+          <div class="muted" style="font-size:12px;">${esc(s.echoChamberNote)}</div>
+          ${thinkingHtml}
+        </div>
+
+        <div class="scholar-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <strong style="font-size:12.5px;">审阅关键追问（拿去就能问透对方）</strong>
+            <button class="btn btn-sm btn-ghost" id="btnCopyProbes">复制追问提纲</button>
+          </div>
+          <ol class="probing-list">
+            ${s.probingQuestions
+              .slice(0, 3)
+              .map(
+                (q, idx) => `<li class="probing-item" ${q.targetAnnotationId ? `data-select-ann="${q.targetAnnotationId}"` : ''}>
+                  <div><strong>Q${idx + 1}.</strong> ${esc(q.question)}</div>
+                  <div class="muted" style="font-size:11px;margin-top:3px;">${esc(q.rationale)}${q.targetLine ? ` · 定位 #L${q.targetLine}` : ''}</div>
+                </li>`
+              )
+              .join('')}
+          </ol>
+        </div>
+      </div>
+    </section>
   `;
 }
 
@@ -966,11 +1240,11 @@ function render(): void {
       </div>
       <div class="topbar-controls">
         <div class="segmented" role="group" aria-label="版本模式切换">
-          <button id="btnModeLite" class="${state.mode === 'lite' ? 'active' : ''}">Lite 轻量初始版</button>
-          <button id="btnModeFull" class="${state.mode === 'full' ? 'active' : ''}">Full 满载专业版</button>
+          <button id="btnModeLite" class="${state.mode === 'lite' ? 'active' : ''}" aria-pressed="${state.mode === 'lite'}">Lite 轻量初始版</button>
+          <button id="btnModeFull" class="${state.mode === 'full' ? 'active' : ''}" aria-pressed="${state.mode === 'full'}">Full 满载专业版</button>
         </div>
         <select id="sampleSelect" aria-label="加载内置示例">
-          <option value="">切换示例项目...</option>
+          <option value="">切换四大场景示例...</option>
           ${state.samples.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}
         </select>
         <button class="btn btn-sm" id="btnOpenByok">
@@ -985,17 +1259,17 @@ function render(): void {
         <div class="intake-grid">
           <div>
             <div class="panel-header">
-              <h2 class="panel-title">1. 放入待审查对象（文档 / 网页 / 图片${state.mode === 'full' ? ' / 基准文件夹' : ''}）</h2>
+              <h2 class="panel-title">1. 放入待审查对象（Word .docx / PDF / 网页 / Markdown / 图片${state.mode === 'full' ? ' / 基准包' : ''}）</h2>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <label class="btn btn-sm" style="cursor:pointer;">
-                  上传文档 / 图片
-                  <input type="file" id="fileUploadInput" multiple accept=".md,.txt,.html,.htm,.csv,.json,.png,.jpg,.jpeg,.webp" style="display:none;" />
+                  上传 Word / PDF / 文档 / 图片
+                  <input type="file" id="fileUploadInput" multiple accept=".docx,.pdf,.md,.txt,.html,.htm,.csv,.json,.png,.jpg,.jpeg,.webp" style="display:none;" />
                 </label>
                 ${
                   state.mode === 'full'
                     ? `<label class="btn btn-sm" style="cursor:pointer;border-color:#93bac8;color:var(--accent);">
                         + 附带基准母本 (Tier 0)
-                        <input type="file" id="baselineUploadInput" multiple accept=".md,.txt,.csv,.json" style="display:none;" />
+                        <input type="file" id="baselineUploadInput" multiple accept=".docx,.pdf,.md,.txt,.csv,.json" style="display:none;" />
                       </label>`
                     : ''
                 }
@@ -1096,7 +1370,10 @@ function render(): void {
         </div>
       </section>
 
-      <!-- Visual Overview Dashboard (Tri-State + Honest Breakdown Charts) -->
+      <!-- V0.2 30-Second Scholar Marginalia Brief Card -->
+      ${report ? renderScholarCard(report) : ''}
+
+      <!-- Visual Overview Dashboard (Tri-State + Honest Breakdown Charts + Native Annotated Exports) -->
       ${
         report
           ? `<section class="panel fade-in">
@@ -1129,13 +1406,15 @@ function render(): void {
                   </div>
                 </div>
                 <div style="display:grid;gap:6px;">
-                  <button class="btn btn-sm" id="btnExportHtml">导出离线交互报告 (.html)</button>
-                  <button class="btn btn-sm" id="btnExportJson">导出外骨骼 JSON (.verimark.json)</button>
+                  <button class="btn btn-sm btn-primary" id="btnExportDocx">另存原生批注 Word (.docx)</button>
                   ${
-                    state.mode === 'full'
-                      ? `<button class="btn btn-sm" id="btnExportMd">导出完整 Markdown 交付报告</button>`
+                    activeDoc?.kind === 'pdf' && activeDoc.bytes
+                      ? `<button class="btn btn-sm btn-primary" id="btnExportPdf">另存原生批注 PDF (.pdf)</button>`
                       : ''
                   }
+                  <button class="btn btn-sm" id="btnExportAnnotatedMd">另存眉批副本 (.md)</button>
+                  <button class="btn btn-sm" id="btnExportHtml">导出离线交互报告 (.html)</button>
+                  <button class="btn btn-sm" id="btnExportJson">导出外骨骼 JSON (.verimark.json)</button>
                 </div>
               </div>
             </section>`
@@ -1152,9 +1431,10 @@ function render(): void {
             ${
               activeDoc?.kind !== 'image'
                 ? `<div class="segmented" aria-label="批注显示模式">
-                    <button data-visual-style="underline" class="${state.visualStyle === 'underline' ? 'active' : ''}">轻读下划线</button>
-                    <button data-visual-style="badge" class="${state.visualStyle === 'badge' ? 'active' : ''}">高亮徽章</button>
-                    <button data-visual-style="margin" class="${state.visualStyle === 'margin' ? 'active' : ''}">边栏静默点</button>
+                    <button data-visual-style="scholar" class="${state.visualStyle === 'scholar' ? 'active' : ''}" aria-pressed="${state.visualStyle === 'scholar'}">学霸眉批</button>
+                    <button data-visual-style="underline" class="${state.visualStyle === 'underline' ? 'active' : ''}" aria-pressed="${state.visualStyle === 'underline'}">轻读下划线</button>
+                    <button data-visual-style="badge" class="${state.visualStyle === 'badge' ? 'active' : ''}" aria-pressed="${state.visualStyle === 'badge'}">高亮徽章</button>
+                    <button data-visual-style="margin" class="${state.visualStyle === 'margin' ? 'active' : ''}" aria-pressed="${state.visualStyle === 'margin'}">边栏静默点</button>
                   </div>`
                 : `<span class="mono muted">图片坐标针脚模式</span>`
             }
@@ -1440,6 +1720,32 @@ function bindEvents(): void {
   document.getElementById('btnCancelImagePin')?.addEventListener('click', () => {
     state.pendingImagePin = null;
     render();
+  });
+
+  // V0.2 Scholar Card & Native Annotated Exports
+  document.getElementById('genreSelect')?.addEventListener('change', (e) => {
+    state.genre = (e.target as HTMLSelectElement).value as DocumentGenre | 'auto';
+    void runInspection();
+  });
+  document.getElementById('btnLiveVerify')?.addEventListener('click', () => {
+    void handleLiveVerification();
+  });
+  document.getElementById('btnCopyProbes')?.addEventListener('click', () => {
+    if (!state.report) return;
+    const text = state.report.scholarSummary.probingQuestions
+      .map((q, i) => `${i + 1}. ${q.question}\n   （依据：${q.rationale}）`)
+      .join('\n');
+    void navigator.clipboard?.writeText(text);
+    showToast('已复制审阅追问提纲');
+  });
+  document.getElementById('btnExportDocx')?.addEventListener('click', () => {
+    void handleExportAnnotatedCopy('docx');
+  });
+  document.getElementById('btnExportPdf')?.addEventListener('click', () => {
+    void handleExportAnnotatedCopy('pdf');
+  });
+  document.getElementById('btnExportAnnotatedMd')?.addEventListener('click', () => {
+    void handleExportAnnotatedCopy('md');
   });
 
   // Exports

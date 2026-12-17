@@ -1,0 +1,91 @@
+name: 'VeriMark Exoskeleton Audit'
+description: 'Run automated non-destructive truthfulness annotation, citation integrity, arithmetic check, and exoskeleton pack export on any repository or deliverable.'
+author: 'SaiqiangFeng'
+
+inputs:
+  target:
+    description: 'File or directory to inspect (or "self-check" to audit README against SPEC/PRINCIPLES).'
+    required: false
+    default: 'self-check'
+  mode:
+    description: 'Audit mode: lite or full'
+    required: false
+    default: 'full'
+  profile:
+    description: 'Profile ID (auto, article-essay, academic-homework, research-dossier, executive-report, aigc-creative, software-delivery, custom)'
+    required: false
+    default: 'auto'
+  verify-live:
+    description: 'Enable L2 opt-in public registry verification (Crossref/OpenAlex/arXiv + URL liveness, zero API key)'
+    required: false
+    default: 'false'
+  export-annotated:
+    description: 'Export non-destructive native annotated copies (.verimark-annotated.docx / .pdf / .md)'
+    required: false
+    default: 'false'
+  fail-on-blocker:
+    description: 'Exit with code 1 if tri-state verdict is FAIL'
+    required: false
+    default: 'false'
+  out-dir:
+    description: 'Output directory for .verimark exoskeleton package'
+    required: false
+    default: '.verimark'
+
+outputs:
+  verdict:
+    description: 'Tri-state overall verdict (PASS, NEEDS_HUMAN, or FAIL)'
+    value: ${{ steps.run-verimark.outputs.verdict }}
+  report-path:
+    description: 'Path to generated .verimark/audit-report.md'
+    value: ${{ steps.run-verimark.outputs.report_path }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup Node.js 22
+      uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+
+    - name: Install & Build VeriMark
+      shell: bash
+      run: |
+        cd "${{ github.action_path }}"
+        npm ci
+        npm run build
+
+    - name: Run VeriMark Exoskeleton Inspection
+      id: run-verimark
+      shell: bash
+      run: |
+        CLI="${{ github.action_path }}/packages/cli/dist/index.js"
+        OUT_DIR="${{ inputs.out-dir }}"
+        EXTRA_FLAGS=()
+        if [ "${{ inputs.verify-live }}" = "true" ]; then
+          EXTRA_FLAGS+=(--verify-live)
+        fi
+        if [ "${{ inputs.export-annotated }}" = "true" ]; then
+          EXTRA_FLAGS+=(--export-annotated)
+        fi
+
+        if [ "${{ inputs.target }}" = "self-check" ]; then
+          node "$CLI" self-check --out "$OUT_DIR" "${EXTRA_FLAGS[@]}"
+        else
+          node "$CLI" inspect "${{ inputs.target }}" --mode "${{ inputs.mode }}" --profile "${{ inputs.profile }}" --out "$OUT_DIR" "${EXTRA_FLAGS[@]}"
+        fi
+
+        VERDICT=$(node -e "const r = JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); console.log(r.verdict);" "$OUT_DIR/report.json")
+        echo "verdict=$VERDICT" >> "$GITHUB_OUTPUT"
+        echo "report_path=$OUT_DIR/audit-report.md" >> "$GITHUB_OUTPUT"
+
+        {
+          echo "## VeriMark Exoskeleton Audit · \`$VERDICT\`"
+          echo ""
+          cat "$OUT_DIR/audit-report.md"
+        } >> "$GITHUB_STEP_SUMMARY"
+
+        if [ "${{ inputs.fail-on-blocker }}" = "true" ] && [ "$VERDICT" = "FAIL" ]; then
+          echo "::error::VeriMark reported FAIL (blocking conflicts or fabricated citations detected)."
+          exit 1
+        fi

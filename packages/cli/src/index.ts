@@ -8,6 +8,7 @@ import {
   type AuditMode,
   type ByokConfig,
   type ByokProvider,
+  type DocumentGenre,
   type InspectionReport,
   type PatchType,
   type ProfileId,
@@ -16,6 +17,7 @@ import {
   loadExistingPatches,
   loadTargetDocuments,
   walkWorkspacePaths,
+  writeAnnotatedCopy,
   writeExoskeletonPackage,
 } from './fs-loader.js';
 import { startStudioServer } from './server.js';
@@ -24,28 +26,27 @@ const KNOWN_COMMANDS = ['inspect', 'studio', 'patch', 'self-check'];
 
 function printHelp(): void {
   console.log(`
-VeriMark v0.1.0 — 实时真实性标注、可展开考据与非破坏性外骨骼检查工具
+VeriMark v0.2.0 — 实时真实性标注、学霸眉批考据与非破坏性外骨骼检查工具
 
 用法:
-  verimark inspect <文件或目录> [选项]    检查单份文档/图片或整个项目目录并导出 .verimark/
+  verimark inspect <文件或目录> [选项]    检查文档/网页/Word(.docx)/PDF/图片/项目包并导出 .verimark/
   verimark studio [--port 4173]           启动本地交互式 Web 工作台（支持 Lite / Full 模式切换）
   verimark patch <list|add> [选项]        查看或向 .verimark/ 挂载非破坏性外骨骼补丁
   verimark self-check [--out .verimark]   以本仓库 SPEC 与 PRINCIPLES 为基准执行自身交付自检
 
 inspect 常用选项:
   --mode <lite|full>          审查模式（默认：单文件 lite，目录/带基准 full）
-  --profile <auto|id>         审查模板（auto / article-essay / academic-homework / executive-report / aigc-creative / software-delivery / custom）
+  --profile <auto|id>         审查模板（auto / article-essay / academic-homework / research-dossier /
+                              executive-report / aigc-creative / software-delivery / custom）
+  --genre <auto|id>           指定文体（hard_fact_report / academic_paper / opinion_commentary /
+                              literary_creative / technical_spec），控制文学修辞豁免
+  --verify-live               开启 L2 免费公开库联网验真（Crossref/OpenAlex/arXiv + URL 存活，零 API Key）
+  --export-annotated          另存带原生批注副本（.verimark-annotated.docx / .pdf / .md），绝不改原件
   --baseline <路径>           附加高权威基准文件或目录（可多次指定）
   --redline <禁用词>          附加自定义红线禁用词（可多次指定）
   --disable <ruleId>          关闭指定检查规则（可多次指定）
   --out <目录>                外骨骼配件包输出目录（默认 .verimark）
   --byok                      启用 BYOK 语义深度审查（从环境变量读取 API Key，绝不写入账本）
-
-BYOK 环境变量（仅驻留内存，严禁提交到仓库）:
-  VERIMARK_PROVIDER           openai-compatible | gemini | anthropic | ollama
-  VERIMARK_API_KEY            或 OPENAI_API_KEY / GEMINI_API_KEY / ANTHROPIC_API_KEY
-  VERIMARK_MODEL              如 gpt-4o-mini / gemini-2.5-flash / claude-3-5-sonnet-latest
-  VERIMARK_BASE_URL           可选自定义端点
 `);
 }
 
@@ -96,7 +97,7 @@ function parseFlags(args: string[]): {
   const multi: Record<string, string[]> = {};
   const bools = new Set<string>();
   const multiFlags = new Set(['baseline', 'redline', 'disable']);
-  const boolFlags = new Set(['byok', 'help', 'h', 'confirm']);
+  const boolFlags = new Set(['byok', 'verify-live', 'export-annotated', 'help', 'h', 'confirm']);
 
   for (let i = 0; i < args.length; i++) {
     const token = args[i];
@@ -124,7 +125,7 @@ function parseFlags(args: string[]): {
   return { positional, single, multi, bools };
 }
 
-function printSummary(report: InspectionReport, outDir: string): void {
+function printSummary(report: InspectionReport, outDir: string, annotatedCopies: string[] = []): void {
   const badge =
     report.verdict === 'PASS'
       ? '✅ PASS'
@@ -133,11 +134,14 @@ function printSummary(report: InspectionReport, outDir: string): void {
         : '⚠️  NEEDS_HUMAN';
 
   console.log('');
-  console.log(`VeriMark 审查完成 · ${badge}`);
-  console.log(`模式: ${report.mode.toUpperCase()} | 模板: ${report.profile.name} (${report.profile.id})`);
-  console.log(`摘要: ${report.verdictSummary}`);
+  console.log(`VeriMark v0.2 审查完成 · ${badge}`);
   console.log(
-    `五类统计: 已实证 ${report.counts.verified} | 缺出处 ${report.counts.unverified} | 冲突高危 ${report.counts.conflict} | 推断观点 ${report.counts.inference} | 未明/盲区 ${report.counts.unknown}`
+    `模式: ${report.mode.toUpperCase()} | 模板: ${report.profile.name} (${report.profile.id}) | 体裁: ${report.scholarSummary.genreLabel}${report.scholarSummary.rhetoricExemptionActive ? ' (文学修辞已豁免)' : ''}`
+  );
+  console.log(`30秒总评: ${report.scholarSummary.oneLineVerdict}`);
+  console.log(`信源态势: ${report.scholarSummary.echoChamberNote}`);
+  console.log(
+    `五类统计: 已实证/已附出处 ${report.counts.verified} | 缺出处 ${report.counts.unverified} | 冲突高危 ${report.counts.conflict} | 推断/信号 ${report.counts.inference} | 未明/盲区 ${report.counts.unknown}`
   );
   if (report.imageForensics.length > 0) {
     console.log(`图片取证: 共检查 ${report.imageForensics.length} 张图片`);
@@ -151,12 +155,20 @@ function printSummary(report: InspectionReport, outDir: string): void {
     .slice(0, 8);
   if (topFindings.length > 0) {
     console.log('');
-    console.log('重点发现（前 8 条）:');
+    console.log('重点学霸眉批（前 8 条）:');
     for (const a of topFindings) {
       console.log(
-        `  [${a.status.toUpperCase()} · ${a.severity}] ${a.anchor.filePath}#L${a.anchor.lineStart} — ${a.title}`
+        `  [${a.status.toUpperCase()} · ${a.severity}] ${a.anchor.filePath}#L${a.anchor.lineStart} — ${a.marginNote ?? a.title}`
       );
     }
+  }
+
+  if (report.scholarSummary.probingQuestions.length > 0) {
+    console.log('');
+    console.log('建议审阅追问:');
+    report.scholarSummary.probingQuestions.slice(0, 3).forEach((q, idx) => {
+      console.log(`  ${idx + 1}. ${q.question}`);
+    });
   }
 
   console.log('');
@@ -170,6 +182,13 @@ function printSummary(report: InspectionReport, outDir: string): void {
   console.log(`  - ${path.join(outDir, 'report.html')}  (离线双击可交互查看)`);
   console.log(`  - ${path.join(outDir, 'effective-overrides.md')}`);
   console.log(`  - ${path.join(outDir, 'human-signoff.md')}`);
+  if (annotatedCopies.length > 0) {
+    console.log('');
+    console.log('已另存非破坏性原生批注版副本（原件未改动）:');
+    for (const p of annotatedCopies) {
+      console.log(`  - ${p}`);
+    }
+  }
   console.log('');
 }
 
@@ -182,7 +201,7 @@ async function cmdInspect(args: string[]): Promise<void> {
   }
 
   const baselines = multi.baseline ?? [];
-  const { documents, baseDir } = loadTargetDocuments(target, baselines);
+  const { documents, baseDir } = await loadTargetDocuments(target, baselines);
   const isDir = fs.statSync(path.resolve(target)).isDirectory();
   const mode: AuditMode =
     (single.mode as AuditMode | undefined) ?? (isDir || baselines.length > 0 ? 'full' : 'lite');
@@ -192,6 +211,8 @@ async function cmdInspect(args: string[]): Promise<void> {
   let report = await inspectDocuments(documents, {
     mode,
     profileId: (single.profile as ProfileId | 'auto' | undefined) ?? 'auto',
+    genre: (single.genre as DocumentGenre | 'auto' | undefined) ?? 'auto',
+    verifyLive: bools.has('verify-live'),
     disabledRuleIds: multi.disable ?? [],
     customRedlines: multi.redline ?? [],
     existingPatches,
@@ -203,13 +224,22 @@ async function cmdInspect(args: string[]): Promise<void> {
     if (!byok) {
       console.error('提示：已指定 --byok，但未检测到 VERIMARK_API_KEY / OPENAI_API_KEY / GEMINI_API_KEY，已降级为纯离线确定性模式。');
     } else {
-      console.log(`正在调用 BYOK 模型 (${byok.provider}/${byok.model}) 执行语义交叉审查...`);
+      console.log(`正在调用 BYOK 模型 (${byok.provider}/${byok.model}) 执行 L4 语义交叉审查...`);
       report = await enrichReportWithByok(report, documents, byok);
     }
   }
 
   writeExoskeletonPackage(outDir, report);
-  printSummary(report, outDir);
+  const annotatedCopies: string[] = [];
+  if (bools.has('export-annotated')) {
+    for (const doc of documents) {
+      if (doc.tier === 'tier0_baseline' && documents.length > 1) continue;
+      if (doc.kind === 'image') continue;
+      const written = await writeAnnotatedCopy(doc, report, outDir);
+      annotatedCopies.push(...written);
+    }
+  }
+  printSummary(report, outDir, annotatedCopies);
 }
 
 async function cmdSelfCheck(args: string[]): Promise<void> {
@@ -218,21 +248,23 @@ async function cmdSelfCheck(args: string[]): Promise<void> {
   const outDir = path.resolve(single.out ?? path.join(cwd, '.verimark'));
 
   const readmePath = path.join(cwd, 'README.md');
-  const specPath = path.join(cwd, 'docs/SPEC-v0.1.md');
+  const specV1Path = path.join(cwd, 'docs/SPEC-v0.1.md');
+  const specV2Path = path.join(cwd, 'docs/SPEC-v0.2.md');
   const principlesPath = path.join(cwd, 'docs/PRINCIPLES.md');
 
-  const baselines = [specPath, principlesPath].filter((p) => fs.existsSync(p));
+  const baselines = [specV1Path, specV2Path, principlesPath].filter((p) => fs.existsSync(p));
   if (!fs.existsSync(readmePath)) {
     console.error(`错误：在 ${cwd} 中未找到 README.md，无法执行自身交付检查。`);
     process.exit(1);
   }
 
-  const { documents } = loadTargetDocuments(readmePath, baselines);
+  const { documents } = await loadTargetDocuments(readmePath, baselines);
   const existingPatches = loadExistingPatches(outDir);
 
   let report = await inspectDocuments(documents, {
     mode: 'full',
     profileId: 'software-delivery',
+    verifyLive: bools.has('verify-live'),
     existingPatches,
     workspaceFiles: walkWorkspacePaths(cwd),
     knownCommands: KNOWN_COMMANDS,

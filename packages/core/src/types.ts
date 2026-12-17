@@ -1,10 +1,12 @@
 /**
- * Core data structures and open exoskeleton protocol types for VeriMark.
+ * Core data structures and open exoskeleton protocol types for VeriMark V0.2.
  *
  * Design principles:
  * - Strictly tri-state overall verdict (PASS | NEEDS_HUMAN | FAIL); never a fake 0-100 score.
- * - Strictly separate evidence provenance, source traceability, and factual consistency.
- * - Non-destructive anchoring via W3C-inspired quote fingerprints and normalized image regions.
+ * - Strictly separate L1 deterministic checks, L2 live public-registry checks, L3 writing signals,
+ *   and L4 BYOK LLM inference — never disguise unchecked links or heuristic signals as proven facts.
+ * - Genre & epistemic register gating so literary/artistic expression is never falsely flagged.
+ * - Non-destructive anchoring via W3C-inspired quote fingerprints, PDF page bounds, and normalized image regions.
  */
 
 export type AuditMode = 'lite' | 'full';
@@ -22,12 +24,20 @@ export type Severity = 'blocker' | 'high' | 'medium' | 'info';
 
 export type EvidenceOrigin =
   | 'deterministic'
+  | 'live_verifier'
   | 'baseline_rule'
   | 'image_metadata'
   | 'byok_llm'
   | 'human_verified';
 
-export type DocumentKind = 'markdown' | 'text' | 'html' | 'csv' | 'json' | 'image';
+export type VerificationLayer =
+  | 'L1_deterministic'
+  | 'L2_live_public'
+  | 'L3_writing_signal'
+  | 'L4_byok_llm'
+  | 'human';
+
+export type DocumentKind = 'markdown' | 'text' | 'html' | 'csv' | 'json' | 'image' | 'docx' | 'pdf';
 
 export type AuthorityTier = 'tier0_baseline' | 'tier1_ledger' | 'tier2_deliverable' | 'tier3_summary';
 
@@ -36,10 +46,31 @@ export type PatchType = 'note' | 'evidence' | 'risk' | 'fix';
 export type ProfileId =
   | 'article-essay'
   | 'academic-homework'
+  | 'research-dossier'
   | 'executive-report'
   | 'aigc-creative'
   | 'software-delivery'
   | 'custom';
+
+export type DocumentGenre =
+  | 'hard_fact_report'
+  | 'academic_paper'
+  | 'opinion_commentary'
+  | 'literary_creative'
+  | 'technical_spec';
+
+export type SentenceRegister =
+  | 'factual_claim'
+  | 'opinion_argument'
+  | 'rhetoric_literary'
+  | 'structural_meta';
+
+export type SourceTier =
+  | 'S0_primary'
+  | 'S1_reputable_secondary'
+  | 'S2_named_opinion'
+  | 'S3_anonymous_echo'
+  | 'S4_broken_or_fabricated';
 
 export interface ImageRegionAnchor {
   /** Normalized 0..1 coordinates so overlays scale cleanly across viewports. */
@@ -60,12 +91,20 @@ export interface TextAnchor {
   prefix: string;
   exactQuote: string;
   suffix: string;
+  pageNumber?: number;
   imageRegion?: ImageRegionAnchor;
 }
 
 export interface EvidenceReference {
   label: string;
-  kind: 'inline_citation' | 'url' | 'baseline_doc' | 'image_chunk' | 'external_query' | 'human_note';
+  kind:
+    | 'inline_citation'
+    | 'url'
+    | 'baseline_doc'
+    | 'image_chunk'
+    | 'external_query'
+    | 'live_registry'
+    | 'human_note';
   target: string;
   line?: number;
   excerpt?: string;
@@ -97,10 +136,17 @@ export interface AnnotationItem {
   id: string;
   ruleId: string;
   title: string;
+  /** Concise 1-line "学霸眉批" rendered alongside the source text. */
+  marginNote?: string;
   status: ClaimStatus;
   severity: Severity;
   category: string;
   origin: EvidenceOrigin;
+  verificationLayer?: VerificationLayer;
+  sourceTier?: SourceTier;
+  register?: SentenceRegister;
+  /** True only when actually verified via L1 closed-loop/code/EXIF, L2 live check, or human sign-off. */
+  citationVerified?: boolean;
   anchor: TextAnchor;
   explanation: string;
   evidenceRefs: EvidenceReference[];
@@ -109,6 +155,65 @@ export interface AnnotationItem {
   patchId?: string;
   humanDecision?: HumanDecision;
   createdAt: string;
+}
+
+export interface SourceEvaluation {
+  id: string;
+  target: string;
+  label: string;
+  kind: 'document_host' | 'url' | 'doi' | 'arxiv' | 'bibliography_entry' | 'vague_attribution';
+  tier: SourceTier;
+  domain?: string;
+  author?: string;
+  publishedAt?: string;
+  httpStatus?: number;
+  verifiedLive: boolean;
+  echoRisk: 'low' | 'medium' | 'high';
+  rationale: string;
+  line?: number;
+  filePath?: string;
+}
+
+export interface ProbingQuestion {
+  persona: 'professor' | 'researcher' | 'executive' | 'reader' | 'creator';
+  question: string;
+  targetFile?: string;
+  targetLine?: number;
+  targetAnnotationId?: string;
+  rationale: string;
+}
+
+export interface ScholarSummary {
+  genre: DocumentGenre;
+  genreLabel: string;
+  rhetoricExemptionActive: boolean;
+  genreReasons: string[];
+  sourceTierCounts: Record<SourceTier, number>;
+  echoChamberRisk: 'low' | 'elevated' | 'high';
+  echoChamberNote: string;
+  oneLineVerdict: string;
+  topMarginalia: Array<{
+    annotationId: string;
+    filePath: string;
+    line: number;
+    tag: string;
+    marginNote: string;
+    status: ClaimStatus;
+    severity: Severity;
+  }>;
+  originalThinkingAnchors: Array<{
+    filePath: string;
+    line: number;
+    quote: string;
+    reason: string;
+  }>;
+  aiTemplateSignals: Array<{
+    filePath: string;
+    line: number;
+    phrase: string;
+    note: string;
+  }>;
+  probingQuestions: ProbingQuestion[];
 }
 
 export interface ExoskeletonPatch {
@@ -129,7 +234,15 @@ export interface RuleDefinition {
   id: string;
   name: string;
   description: string;
-  category: 'citation' | 'consistency' | 'epistemic' | 'baseline' | 'provenance' | 'delivery';
+  category:
+    | 'citation'
+    | 'consistency'
+    | 'epistemic'
+    | 'baseline'
+    | 'provenance'
+    | 'delivery'
+    | 'arithmetic'
+    | 'thinking';
   defaultSeverity: Severity;
   enabled: boolean;
   /** Applicable modes; rules marked 'full' activate automatically in Full mode or when baseline docs are attached. */
@@ -160,10 +273,17 @@ export interface InputDocument {
   content: string;
   kind?: DocumentKind;
   tier?: AuthorityTier;
-  /** Binary bytes for images (PNG / JPEG / WebP). */
+  /** Binary bytes for images (PNG / JPEG / WebP) or original DOCX / PDF archives. */
   bytes?: Uint8Array;
   /** Optional data URL for rendering images in web/offline reports. */
   dataUrl?: string;
+  /** Optional webpage / source provenance metadata. */
+  sourceUrl?: string;
+  sourceAuthor?: string;
+  sourcePlatform?: string;
+  sourcePublishedAt?: string;
+  /** 1-indexed line numbers where each PDF page begins (index 0 => Page 1). */
+  pageStarts?: number[];
 }
 
 export interface ParsedBlock {
@@ -186,6 +306,7 @@ export interface ParsedSentence {
   charEnd: number;
   hasCitation: boolean;
   citations: string[];
+  pageNumber?: number;
 }
 
 export interface ExtractedTableRow {
@@ -209,6 +330,11 @@ export interface ParsedDocument {
   assetIds: Array<{ id: string; line: number; context: string }>;
   externalRefs: Array<{ ref: string; kind: 'markdown_link' | 'book_ref' | 'file_ref'; line: number }>;
   prohibitions: Array<{ term: string; scope?: string; line: number; rawRule: string }>;
+  sourceUrl?: string;
+  sourceAuthor?: string;
+  sourcePlatform?: string;
+  sourcePublishedAt?: string;
+  pageStarts?: number[];
 }
 
 export interface ImageForensicResult {
@@ -237,6 +363,9 @@ export interface CoverageDeclaration {
   uncheckedBlindSpots: string[];
   missingExternalRefs: Array<{ ref: string; referencedIn: string; line: number }>;
   apiUsed: boolean;
+  liveVerificationUsed: boolean;
+  liveCheckedSources: number;
+  exemptedLiterarySentences: number;
   providerModel?: string;
   rejectedUnanchoredLlmFindings: number;
 }
@@ -255,8 +384,8 @@ export interface ReportCounts {
 }
 
 export interface InspectionReport {
-  schemaVersion: '0.1.0';
-  toolVersion: '0.1.0';
+  schemaVersion: '0.2.0';
+  toolVersion: '0.2.0';
   reportId: string;
   generatedAt: string;
   mode: AuditMode;
@@ -269,11 +398,16 @@ export interface InspectionReport {
   verdict: OverallVerdict;
   verdictSummary: string;
   counts: ReportCounts;
+  scholarSummary: ScholarSummary;
+  sourceEvaluations: SourceEvaluation[];
   primaryDocument?: {
     path: string;
     kind: DocumentKind;
     content: string;
     dataUrl?: string;
+    sourceUrl?: string;
+    sourceAuthor?: string;
+    sourcePlatform?: string;
   };
   documents: Array<{
     path: string;
@@ -281,6 +415,7 @@ export interface InspectionReport {
     tier: AuthorityTier;
     lineCount: number;
     charCount: number;
+    sourceUrl?: string;
   }>;
   annotations: AnnotationItem[];
   imageForensics: ImageForensicResult[];
@@ -308,6 +443,12 @@ export interface ByokConfig {
 export interface InspectionOptions {
   mode: AuditMode;
   profileId?: ProfileId | 'auto';
+  /** Optional explicit document genre override; defaults to auto-detection. */
+  genre?: DocumentGenre | 'auto';
+  /** Disable literary/rhetoric exemption even for literary or commentary texts. */
+  disableLiteraryExemption?: boolean;
+  /** Enable L2 opt-in live verification against public registries (Crossref/OpenAlex/arXiv/URL liveness). */
+  verifyLive?: boolean;
   customRules?: RuleDefinition[];
   disabledRuleIds?: string[];
   customRedlines?: string[];
@@ -329,6 +470,6 @@ export interface StreamEvent {
     | 'stage_completed'
     | 'report_ready'
     | 'warning';
-  stage?: 'deterministic' | 'image_forensics' | 'baseline_cross_check' | 'byok_semantic';
+  stage?: 'deterministic' | 'image_forensics' | 'baseline_cross_check' | 'live_verification' | 'byok_semantic';
   payload: unknown;
 }
