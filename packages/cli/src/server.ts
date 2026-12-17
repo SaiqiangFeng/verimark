@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import {
   buildDeterministicRewrites,
   buildResearchQueries,
+  createGeminiDecisionAdapter,
   createMinimalDocxFromMarkdown,
   createPatchFromAnnotation,
   detectProjectProfile,
@@ -22,6 +23,7 @@ import {
   renderEffectiveOverridesMarkdown,
   renderHumanSignoffMarkdown,
   renderStandaloneReportHtml,
+  runDecisionTriageOnReport,
   runDeepVerifyWithByok,
   runLiveSourceVerification,
   runSafeRewriteWithByok,
@@ -31,6 +33,7 @@ import {
   type ByokConfig,
   type DocumentGenre,
   type ExoskeletonPatch,
+  type GeminiDecisionConfig,
   type InputDocument,
   type InspectionOptions,
   type InspectionReport,
@@ -160,6 +163,29 @@ function getStaticMime(filePath: string): string {
   return map[ext] ?? 'application/octet-stream';
 }
 
+function resolveServerDecisionAdapter(body: Record<string, unknown>) {
+  const dc = (body.decisionConfig as Partial<GeminiDecisionConfig> | undefined) ?? undefined;
+  const byok = body.byok as ByokConfig | undefined;
+  const enabled = Boolean(body.enableDecisionTriage) || Boolean(dc);
+  if (!enabled) return undefined;
+
+  const apiKey = (
+    dc?.apiKey ||
+    (byok?.provider === 'gemini' ? byok.apiKey : '') ||
+    process.env.VERIMARK_DECISION_API_KEY ||
+    process.env.GEMINI_API_KEY ||
+    ''
+  ).trim();
+  if (!apiKey) return undefined;
+
+  return createGeminiDecisionAdapter({
+    apiKey,
+    model: dc?.model || process.env.VERIMARK_DECISION_MODEL || 'gemini-decision-2',
+    baseUrl: dc?.baseUrl || process.env.VERIMARK_DECISION_BASE_URL,
+    isPaidTier: Boolean(dc?.isPaidTier || process.env.VERIMARK_DECISION_PAID === '1'),
+  });
+}
+
 export function startStudioServer(options: { port: number; webDistDir?: string }): http.Server {
   const webDist = options.webDistDir ?? path.join(REPO_ROOT, 'packages/web/dist');
 
@@ -178,7 +204,13 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
       }
 
       if (req.method === 'GET' && reqUrl.pathname === '/api/health') {
-        sendJson(res, 200, { ok: true, version: '0.4.0' });
+        sendJson(res, 200, {
+          ok: true,
+          version: '0.4.0',
+          decisionEnvAvailable: Boolean(
+            (process.env.VERIMARK_DECISION_API_KEY || process.env.GEMINI_API_KEY || '').trim()
+          ),
+        });
         return;
       }
 
@@ -383,6 +415,36 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
           });
         }
 
+        const decisionAdapter = resolveServerDecisionAdapter(body);
+        if (decisionAdapter) {
+          sendEvent('stage_started', {
+            type: 'stage_started',
+            stage: 'decision_triage',
+            payload: { provider: decisionAdapter.provider, modelId: decisionAdapter.modelId },
+          });
+          try {
+            const triaged = await runDecisionTriageOnReport(finalReport, docs, decisionAdapter);
+            finalReport = triaged.report;
+            for (const w of triaged.warnings) {
+              sendEvent('warning', { type: 'warning', stage: 'decision_triage', payload: { message: w } });
+            }
+            sendEvent('stage_completed', {
+              type: 'stage_completed',
+              stage: 'decision_triage',
+              payload: {
+                evaluated: finalReport.decisionTriage?.totalClaimsEvaluated ?? 0,
+                escalatedToL4: finalReport.decisionTriage?.escalatedToL4ClaimIds.length ?? 0,
+              },
+            });
+          } catch (err) {
+            sendEvent('warning', {
+              type: 'warning',
+              stage: 'decision_triage',
+              payload: { message: `概率分流调用失败（已保留离线确定性结果）：${String(err)}` },
+            });
+          }
+        }
+
         if (opts.byok?.apiKey && opts.byok.model) {
           sendEvent('stage_started', { type: 'stage_started', stage: 'byok_semantic', payload: {} });
           try {
@@ -435,10 +497,34 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
             resolveHostIps: nodeResolveHostIps,
           });
         }
+        const decisionAdapter = resolveServerDecisionAdapter(body);
+        if (decisionAdapter) {
+          const triaged = await runDecisionTriageOnReport(report, docs, decisionAdapter);
+          report = triaged.report;
+        }
         if (opts.byok?.apiKey && opts.byok.model) {
           report = await enrichReportWithByok(report, docs, opts.byok, opts.customLlmInstruction);
         }
         sendJson(res, 200, { report });
+        return;
+      }
+
+      if (req.method === 'POST' && reqUrl.pathname === '/api/decision-triage') {
+        const body = await readJsonBody(req);
+        const report = body.report as InspectionReport;
+        const docs = hydrateInputDocuments((body.documents as Array<Record<string, unknown>>) ?? []);
+        const decisionAdapter = resolveServerDecisionAdapter({
+          ...body,
+          enableDecisionTriage: true,
+        });
+        if (!decisionAdapter) {
+          sendJson(res, 400, {
+            error: '未配置 Gemini API Key（可在服务端环境变量 GEMINI_API_KEY 或 AI 辅助设置中配置）。',
+          });
+          return;
+        }
+        const triaged = await runDecisionTriageOnReport(report, docs, decisionAdapter);
+        sendJson(res, 200, { report: triaged.report, warnings: triaged.warnings });
         return;
       }
 

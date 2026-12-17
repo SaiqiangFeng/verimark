@@ -554,6 +554,209 @@ export interface InspectionReport {
     enabled: boolean;
     category: RuleDefinition['category'];
   }>;
+  /** Optional cross-layer Decision Engine triage & routing summary (never replaces deterministic verdict). */
+  decisionTriage?: DecisionTriageSummary;
+}
+
+export type DecisionRiskClass = 'low' | 'medium' | 'high' | 'out_of_distribution';
+
+export type DecisionEvidenceSufficiency =
+  | 'sufficient_verified'
+  | 'cited_unverified'
+  | 'insufficient'
+  | 'conflicting'
+  | 'retracted_or_invalid';
+
+export type DecisionRouteAction =
+  | 'auto_pass'
+  | 'spot_check'
+  | 'escalate_l4'
+  | 'needs_human'
+  | 'hard_block';
+
+export type DecisionReasonCode =
+  | 'DETERMINISTIC_REDLINE'
+  | 'CONFIRMED_CONFLICT'
+  | 'EVIDENCE_GAP'
+  | 'OUT_OF_DISTRIBUTION'
+  | 'LOW_CONFIDENCE'
+  | 'HIGH_SEMANTIC_RISK'
+  | 'INVALID_MODEL_SIGNAL'
+  | 'HIGH_CONFIDENCE_LOW_RISK';
+
+export interface AtomicClaimInput {
+  /** Strictly ASCII key matching ^[A-Za-z0-9_-]{1,64}$ for Decisions API compatibility. */
+  claimId: string;
+  filePath: string;
+  lineStart: number;
+  text: string;
+  sectionHeading?: string;
+  evidenceSufficiency: DecisionEvidenceSufficiency;
+  hasDeterministicRedline: boolean;
+  deterministicRuleIds: string[];
+  registerHint?: SentenceRegister;
+}
+
+export interface ProbabilisticSignal {
+  claimId: string;
+  riskClass: DecisionRiskClass;
+  /** Calibrated risk probability in full [0, 1] (Gemini Decision 2 spans full [0, 1]). */
+  riskProbability: number;
+  /** Model certainty score in [0, 1]. */
+  confidence: number;
+  /** Optional predicted sentence register; 'other' signals out-of-distribution input. */
+  predictedRegister?: SentenceRegister | 'other';
+  /** Optional probability that generative L4 deep review adds value. */
+  needsDeepReviewProb?: number;
+  /** Optional raw probability distribution across options/rubric levels for calibration logging. */
+  probabilities?: Record<string, number>;
+  modelId: string;
+}
+
+export interface DecisionThresholds {
+  /** Minimum certainty to allow low-risk auto-pass (must be recalibrated per model & genre). */
+  highConfidenceCutoff: number;
+  /** Risk probability threshold for high semantic risk escalation. */
+  highRiskProbCutoff: number;
+  /** Probability threshold for optional generative L4 escalation on medium/high risk claims. */
+  escalateL4ProbCutoff: number;
+  /** Calibration profile identifier (e.g. 'uncalibrated-default' or 'gemini-decision-2:academic:v1'). */
+  calibrationProfileId?: string;
+  /** True only when thresholds have been calibrated against independent labeled data. */
+  calibrated?: boolean;
+}
+
+export interface PdfProcessingDecision {
+  mode: 'page_text_only' | 'page_image_and_text';
+  contentLayers: Array<'PAGE_TEXT' | 'PAGE_IMAGE'>;
+  resolution?: 'low' | 'medium' | 'high';
+  reasons: string[];
+  estimatedSavingsNote: string;
+}
+
+export interface ClaimDecisionRecord {
+  claimId: string;
+  filePath: string;
+  lineStart: number;
+  quoteExcerpt: string;
+  riskClass: DecisionRiskClass;
+  riskProbability?: number;
+  confidence?: number;
+  evidenceStatus: DecisionEvidenceSufficiency;
+  action: DecisionRouteAction;
+  reasonCode: DecisionReasonCode;
+  rationale: string;
+  overriddenByDeterministic: boolean;
+  validationIssues?: string[];
+}
+
+export interface DecisionUsageTelemetry {
+  requestsSent: number;
+  batchesFailed: number;
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  estimatedCostUsd: number;
+  latencyMs: number;
+  pdfStrategy?: PdfProcessingDecision;
+}
+
+export interface DecisionTriageSummary {
+  engineVersion: '0.4.0';
+  provider: string;
+  modelId: string;
+  calibrationProfileId: string;
+  calibrated: boolean;
+  totalClaimsEvaluated: number;
+  counts: Record<DecisionRouteAction, number>;
+  deterministicOverrides: number;
+  invalidSignalsRejected: number;
+  escalatedToL4ClaimIds: string[];
+  usage?: DecisionUsageTelemetry;
+  privacyNotice: string;
+  records: ClaimDecisionRecord[];
+}
+
+export interface GeminiDecisionConfig {
+  apiKey: string;
+  /** Official Decisions API model ID ('gemini-decision-2' default; also supports 'gemini-decision-1'). */
+  model?: 'gemini-decision-2' | 'gemini-decision-1' | string;
+  /** Optional custom HTTPS base URL (validated against SSRF rules). */
+  baseUrl?: string;
+  /** Explicitly mark whether the API key is on a paid billing tier (affects privacy notice). */
+  isPaidTier?: boolean;
+  /** Max atomic claims evaluated per Decisions API batch (default 24; hard cap <= 300 questions/req). */
+  claimsPerBatch?: number;
+  /** Max total claims evaluated per document to bound token/rate budgets (default 48). */
+  maxClaimsPerDocument?: number;
+  /** Max retries on HTTP 429 / transient 5xx per batch (default 2). */
+  maxRetries?: number;
+  /** Optional request timeout in milliseconds (default 15000). */
+  timeoutMs?: number;
+  /** Custom thresholds; must be recalibrated per model version (Decision 1 vs Decision 2). */
+  thresholds?: Partial<DecisionThresholds>;
+}
+
+export interface ProbabilisticTriageAdapter {
+  readonly provider: string;
+  readonly modelId: string;
+  readonly privacyNotice: string;
+  evaluateClaims(input: {
+    documentPath: string;
+    documentText: string;
+    documentKind: DocumentKind;
+    pdfBytes?: Uint8Array;
+    pdfPageCount?: number;
+    claims: AtomicClaimInput[];
+    thresholds?: Partial<DecisionThresholds>;
+  }): Promise<{
+    signals: ProbabilisticSignal[];
+    usage: DecisionUsageTelemetry;
+    warnings: string[];
+  }>;
+}
+
+export interface CalibrationSample {
+  id: string;
+  /** Predicted probability in [0, 1] for positive risk/issue class. */
+  predictedProb: number;
+  /** Confidence score in [0, 1] used for selective-risk / coverage evaluation. */
+  confidence: number;
+  /** Independent human-verified ground truth label (1 = true issue/risk, 0 = benign/clean). */
+  actualLabel: 0 | 1;
+  /** Optional predicted positive decision (defaults to predictedProb >= 0.5). */
+  predictedPositive?: boolean;
+  genre?: DocumentGenre;
+  task?: ReviewTaskId;
+}
+
+export interface ReliabilityBin {
+  binIndex: number;
+  lowerBound: number;
+  upperBound: number;
+  count: number;
+  avgPredictedProb: number;
+  empiricalRate: number;
+  gap: number;
+}
+
+export interface SelectiveRiskPoint {
+  confidenceThreshold: number;
+  coveredCount: number;
+  coverage: number;
+  selectiveErrorRate: number;
+  escalatedCount: number;
+}
+
+export interface CalibrationReport {
+  modelId: string;
+  sampleCount: number;
+  brierScore: number;
+  logLoss: number;
+  ece: number;
+  reliabilityBins: ReliabilityBin[];
+  selectiveRiskCurve: SelectiveRiskPoint[];
+  recommendedConfidenceThreshold?: number;
+  notes: string[];
 }
 
 export type ByokProvider = 'openai-compatible' | 'gemini' | 'anthropic' | 'ollama';
@@ -578,6 +781,10 @@ export interface InspectionOptions {
   disableLiteraryExemption?: boolean;
   /** Enable L2 opt-in live verification against public registries (Crossref/OpenAlex/arXiv/URL liveness). */
   verifyLive?: boolean;
+  /** Optional pluggable probabilistic triage adapter (e.g. Gemini Decision 2 or custom local scorer). */
+  decisionAdapter?: ProbabilisticTriageAdapter;
+  /** Optional thresholds for the horizontal Decision Engine. */
+  decisionThresholds?: Partial<DecisionThresholds>;
   customRules?: RuleDefinition[];
   disabledRuleIds?: string[];
   customRedlines?: string[];
@@ -599,6 +806,12 @@ export interface StreamEvent {
     | 'stage_completed'
     | 'report_ready'
     | 'warning';
-  stage?: 'deterministic' | 'image_forensics' | 'baseline_cross_check' | 'live_verification' | 'byok_semantic';
+  stage?:
+    | 'deterministic'
+    | 'image_forensics'
+    | 'baseline_cross_check'
+    | 'live_verification'
+    | 'decision_triage'
+    | 'byok_semantic';
   payload: unknown;
 }

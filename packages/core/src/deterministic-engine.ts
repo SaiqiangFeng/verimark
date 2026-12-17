@@ -1,5 +1,6 @@
 import { buildDeterministicRewrites, buildResearchQueries } from './actions.js';
 import { buildCrossDocumentComparisons } from './comparison.js';
+import { runDecisionTriageOnReport } from './decision-engine.js';
 import { classifySentenceRegister, detectDocumentGenre, type GenreDetectionResult } from './genre.js';
 import { inspectImageBytes } from './image-forensics.js';
 import { runLiveSourceVerification } from './live-verifier.js';
@@ -1699,6 +1700,44 @@ export async function* inspectDocumentsStream(
       type: 'stage_completed',
       stage: 'live_verification',
       payload: { checked: report.coverage.liveCheckedSources },
+    };
+  }
+
+  // Optional Stage 5: Horizontal Decision Engine Triage (pluggable ProbabilisticTriageAdapter)
+  if (options.decisionAdapter) {
+    yield {
+      type: 'stage_started',
+      stage: 'decision_triage',
+      payload: {
+        provider: options.decisionAdapter.provider,
+        modelId: options.decisionAdapter.modelId,
+      },
+    };
+    const pdfBytesByPath = new Map<string, { bytes: Uint8Array; pageCount?: number }>();
+    for (const doc of documents) {
+      if (doc.kind === 'pdf' && doc.bytes) {
+        pdfBytesByPath.set(doc.path, {
+          bytes: doc.bytes,
+          pageCount: doc.pageStarts?.length || undefined,
+        });
+      }
+    }
+    const triaged = await runDecisionTriageOnReport(report, sortedDocs, options.decisionAdapter, {
+      pdfBytesByPath,
+      thresholds: options.decisionThresholds,
+    });
+    report = triaged.report;
+    for (const w of triaged.warnings) {
+      yield { type: 'warning', stage: 'decision_triage', payload: { message: w } };
+    }
+    yield {
+      type: 'stage_completed',
+      stage: 'decision_triage',
+      payload: {
+        evaluated: report.decisionTriage?.totalClaimsEvaluated ?? 0,
+        escalatedToL4: report.decisionTriage?.escalatedToL4ClaimIds.length ?? 0,
+        deterministicOverrides: report.decisionTriage?.deterministicOverrides ?? 0,
+      },
     };
   }
 

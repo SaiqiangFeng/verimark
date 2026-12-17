@@ -4,6 +4,7 @@ import {
   buildResearchQueries,
   computeActionProgress,
   computeCountsAndVerdict,
+  createGeminiDecisionAdapter,
   createMinimalDocxFromMarkdown,
   createPatchFromAnnotation,
   detectProjectProfile,
@@ -24,6 +25,7 @@ import {
   renderEffectiveOverridesMarkdown,
   renderHumanSignoffMarkdown,
   renderStandaloneReportHtml,
+  runDecisionTriageOnReport,
   runDeepVerifyWithByok,
   runSafeRewriteWithByok,
   type AnnotationItem,
@@ -232,6 +234,10 @@ const state: {
   showRulesPanel: boolean;
   showExportMenu: boolean;
   byok: ByokConfig;
+  enableDecisionTriage: boolean;
+  decisionModel: string;
+  decisionPaidTier: boolean;
+  decisionEnvAvailable: boolean;
   samples: StudioSample[];
   serverOnline: boolean;
   toast: string | null;
@@ -269,11 +275,57 @@ const state: {
   showRulesPanel: false,
   showExportMenu: false,
   byok: loadSessionByok(),
+  ...loadSessionDecisionPrefs(),
+  decisionEnvAvailable: false,
   samples: [FALLBACK_LITE_SAMPLE],
   serverOnline: false,
   toast: null,
   pendingImagePin: null,
 };
+
+function loadSessionDecisionPrefs(): {
+  enableDecisionTriage: boolean;
+  decisionModel: string;
+  decisionPaidTier: boolean;
+} {
+  try {
+    const raw = sessionStorage.getItem('verimark_decision_prefs');
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<{
+        enableDecisionTriage: boolean;
+        decisionModel: string;
+        decisionPaidTier: boolean;
+      }>;
+      return {
+        enableDecisionTriage: Boolean(parsed.enableDecisionTriage),
+        decisionModel: parsed.decisionModel || 'gemini-decision-2',
+        decisionPaidTier: Boolean(parsed.decisionPaidTier),
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return {
+    enableDecisionTriage: false,
+    decisionModel: 'gemini-decision-2',
+    decisionPaidTier: false,
+  };
+}
+
+function saveSessionDecisionPrefs(): void {
+  try {
+    sessionStorage.setItem(
+      'verimark_decision_prefs',
+      JSON.stringify({
+        enableDecisionTriage: state.enableDecisionTriage,
+        decisionModel: state.decisionModel,
+        decisionPaidTier: state.decisionPaidTier,
+      })
+    );
+  } catch {
+    // ignore
+  }
+}
 
 function loadSessionByok(): ByokConfig {
   try {
@@ -429,6 +481,63 @@ async function runInspection(): Promise<void> {
     }
 
     let finalReport = step.value;
+
+    const canRunDecisionTriage =
+      state.enableDecisionTriage &&
+      ((state.byok.provider === 'gemini' && Boolean(state.byok.apiKey)) ||
+        (state.serverOnline && state.decisionEnvAvailable));
+
+    if (canRunDecisionTriage) {
+      state.stageMessage = `正在执行概率分流加速（${state.decisionModel}，零输出 Token）...`;
+      render();
+      try {
+        if (state.serverOnline) {
+          const payloadDocs = state.documents.map((d) => ({
+            path: d.path,
+            content: d.content,
+            kind: d.kind,
+            tier: d.tier,
+            pageStarts: d.pageStarts,
+            base64: d.kind === 'pdf' && d.bytes ? uint8ToBase64(d.bytes) : undefined,
+          }));
+          const res = await fetch('/api/decision-triage', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              report: finalReport,
+              documents: payloadDocs,
+              enableDecisionTriage: true,
+              decisionConfig: {
+                apiKey: state.byok.provider === 'gemini' && state.byok.apiKey ? state.byok.apiKey : undefined,
+                model: state.decisionModel,
+                baseUrl: state.byok.provider === 'gemini' ? state.byok.baseUrl : undefined,
+                isPaidTier: state.decisionPaidTier,
+              },
+            }),
+          });
+          const data = (await res.json()) as { report?: InspectionReport; warnings?: string[]; error?: string };
+          if (!res.ok || !data.report) throw new Error(data.error ?? `HTTP ${res.status}`);
+          finalReport = data.report;
+          if (data.warnings && data.warnings.length > 0) {
+            showToast(data.warnings[0]);
+          }
+        } else if (state.byok.provider === 'gemini' && state.byok.apiKey) {
+          const adapter = createGeminiDecisionAdapter({
+            apiKey: state.byok.apiKey,
+            model: state.decisionModel,
+            baseUrl: state.byok.baseUrl,
+            isPaidTier: state.decisionPaidTier,
+          });
+          const triaged = await runDecisionTriageOnReport(finalReport, state.documents, adapter);
+          finalReport = triaged.report;
+          if (triaged.warnings.length > 0) {
+            showToast(triaged.warnings[0]);
+          }
+        }
+      } catch (err) {
+        showToast(`智能分流未完成，已保留本地核验结果：${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
 
     if (state.byok.apiKey && state.byok.model) {
       state.stageMessage = `正在调用 AI 辅助模型（${state.byok.model}）执行语义交叉复核...`;
@@ -1097,6 +1206,11 @@ function renderEditorialXRay(report: InspectionReport, activeDoc?: InputDocument
                 ? `<span class="tag-pill live">已联网查证 ${report.coverage.liveCheckedSources} 条来源</span>`
                 : ''
             }
+            ${
+              report.decisionTriage
+                ? `<span class="tag-pill" title="${esc(report.decisionTriage.privacyNotice)}">智能分流 · 评估 ${report.decisionTriage.totalClaimsEvaluated} 条 · 升级复核 ${report.decisionTriage.escalatedToL4ClaimIds.length} 条${report.decisionTriage.deterministicOverrides > 0 ? ` · 红线接管 ${report.decisionTriage.deterministicOverrides}` : ''}</span>`
+                : ''
+            }
           </div>
           <div class="xray-headline">${esc(s.oneLineVerdict)}</div>
         </div>
@@ -1469,6 +1583,10 @@ function renderAnnotationActionArea(ann: AnnotationItem): string {
 
 function renderTechDetails(ann: AnnotationItem): string {
   const vr = ann.verificationRecord;
+  const dt = state.report?.decisionTriage;
+  const claimRec = dt?.records.find(
+    (r) => r.filePath === ann.anchor.filePath && r.lineStart === ann.anchor.lineStart
+  );
   return `
     <details class="tech-details">
       <summary>查看技术核验明细</summary>
@@ -1477,6 +1595,11 @@ function renderTechDetails(ann: AnnotationItem): string {
         <div>核验层级：${esc(ann.verificationLayer ?? ann.origin)}</div>
         ${ann.sourceTier ? `<div>内部信源评级：${esc(ann.sourceTier)}</div>` : ''}
         ${ann.sourceState ? `<div>来源状态码：${esc(ann.sourceState)}</div>` : ''}
+        ${
+          claimRec
+            ? `<div>智能分流路由：action=${esc(claimRec.action)} · risk=${esc(claimRec.riskClass)}${typeof claimRec.riskProbability === 'number' ? ` (${claimRec.riskProbability.toFixed(2)})` : ''}${typeof claimRec.confidence === 'number' ? ` · conf=${claimRec.confidence.toFixed(2)}` : ''} · reason=${esc(claimRec.reasonCode)}${claimRec.overriddenByDeterministic ? ' · 确定性红线接管' : ''}${dt && !dt.calibrated ? '（未校准默认阈值）' : ''}</div>`
+            : ''
+        }
         ${
           vr
             ? `<div>核验审计记录：method=${esc(vr.method)} · actor=${esc(vr.actor)} · at=${esc(vr.checkedAt)}${vr.note ? ` · ${esc(vr.note)}` : ''}</div>`
@@ -1814,6 +1937,24 @@ function renderByokModal(): string {
           <input type="checkbox" id="byokWebGround" ${state.byok.enableWebGrounding ? 'checked' : ''} />
           启用 Gemini 联网查证增强（仅 Gemini 接口生效）
         </label>
+        <div class="sub-panel" style="margin-top:4px;padding:10px 12px;display:grid;gap:6px;">
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;">
+            <input type="checkbox" id="decisionTriageToggle" ${state.enableDecisionTriage ? 'checked' : ''} />
+            启用智能分流加速（Gemini Decision 2 · 零输出 Token）
+          </label>
+          <div class="muted" style="font-size:11.5px;line-height:1.5;">
+            先用极低成本分类模型筛选高风险与低置信度断言，仅把真正需要深度核查的片段送往大模型；确定性红线与缺失证据始终由本地代码兜底，绝不由模型单方面放行。
+            ${
+              state.serverOnline && state.decisionEnvAvailable
+                ? '<strong>已检测到本地服务端环境变量 GEMINI_API_KEY，勾选即可直接使用。</strong>'
+                : '需将上方接口设为 Google Gemini API 并填写 API Key（或配置服务端环境变量 GEMINI_API_KEY）。'
+            }
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;">
+            <input type="checkbox" id="decisionPaidToggle" ${state.decisionPaidTier ? 'checked' : ''} />
+            当前使用付费 API 层级（免费试用层提交内容可能用于改进模型，机密材料请勿使用免费层）
+          </label>
+        </div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
           <button class="btn" id="btnClearByok">清空密钥（仅用本地离线）</button>
           <button class="btn btn-primary" id="btnSaveByok">保存并应用</button>
@@ -1851,7 +1992,7 @@ function render(): void {
           <button id="btnModeFull" class="${state.mode === 'full' ? 'active' : ''}" aria-pressed="${state.mode === 'full'}" title="多文件项目级审计：跨文件口径对照、基准红线回扫、签核与外骨骼补丁">项目审计</button>
         </div>
         <button class="btn btn-sm" id="btnOpenByok">
-          ${state.byok.apiKey ? `AI 辅助 · ${esc(state.byok.model)}` : 'AI 辅助设置（可选）'}
+          ${state.byok.apiKey ? `AI 辅助 · ${esc(state.byok.model)}` : state.enableDecisionTriage ? 'AI 辅助 · 智能分流' : 'AI 辅助设置（可选）'}
         </button>
       </div>
     </header>
@@ -2142,19 +2283,28 @@ function bindEvents(): void {
       baseUrl: (document.getElementById('byokBaseUrl') as HTMLInputElement).value.trim() || undefined,
       enableWebGrounding: (document.getElementById('byokWebGround') as HTMLInputElement).checked,
     };
+    state.enableDecisionTriage = Boolean(
+      (document.getElementById('decisionTriageToggle') as HTMLInputElement | null)?.checked
+    );
+    state.decisionPaidTier = Boolean(
+      (document.getElementById('decisionPaidToggle') as HTMLInputElement | null)?.checked
+    );
     saveSessionByok(state.byok);
+    saveSessionDecisionPrefs();
     state.showByokModal = false;
     showToast(
-      state.byok.apiKey
-        ? `已保存 AI 辅助设置（${state.byok.model}，仅存当前会话）`
+      state.byok.apiKey || state.enableDecisionTriage
+        ? `已保存 AI 辅助设置${state.enableDecisionTriage ? '（含智能分流加速）' : ''}（仅存当前会话）`
         : '已切回纯离线免费模式'
     );
   });
   document.getElementById('btnClearByok')?.addEventListener('click', () => {
     state.byok.apiKey = '';
+    state.enableDecisionTriage = false;
     saveSessionByok(state.byok);
+    saveSessionDecisionPrefs();
     state.showByokModal = false;
-    showToast('已清除密钥，切回纯离线免费模式');
+    showToast('已清除密钥并关闭智能分流，切回纯离线免费模式');
   });
 
   document.getElementById('btnToggleRules')?.addEventListener('click', () => {
@@ -2463,7 +2613,14 @@ async function bootstrap(): Promise<void> {
   render();
 
   try {
-    const res = await fetch('/api/samples', { signal: AbortSignal.timeout(1500) });
+    const [res, healthRes] = await Promise.all([
+      fetch('/api/samples', { signal: AbortSignal.timeout(1500) }),
+      fetch('/api/health', { signal: AbortSignal.timeout(1500) }).catch(() => null),
+    ]);
+    if (healthRes && healthRes.ok) {
+      const health = (await healthRes.json()) as { decisionEnvAvailable?: boolean };
+      state.decisionEnvAvailable = Boolean(health.decisionEnvAvailable);
+    }
     if (res.ok) {
       state.serverOnline = true;
       const data = (await res.json()) as {

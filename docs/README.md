@@ -20,6 +20,7 @@
 | 4 | `DOC-04` | [DESIGN-AND-VIZ.md](DESIGN-AND-VIZ.md) | Master Proof-Sheet 视觉语言、Token 规范、五套诚实可视化与默认界面人话转译表 |
 | 5 | `DOC-05` | [TRACEABILITY-AND-TESTS.md](TRACEABILITY-AND-TESTS.md) | **权威需求→实现→测试追踪表**（直接接入 `verimark self-check`）、回归机制与 V0.5 盲测预留 |
 | 6 | `DOC-06` | [CHANGELOG-AND-LIMITATIONS.md](CHANGELOG-AND-LIMITATIONS.md) | V0.1 → V0.4.0 变更记录、公开已知限制清单与后续路线图 |
+| 7 | `DOC-07` | [DECISION-ENGINE.md](DECISION-ENGINE.md) | **可选概率分流与确定性决策架构附录**（三轴矩阵、`gemini-decision-2` 适配器、PDF Token 策略与概率校准规范） |
 
 > 长期工程红线摘要仍保留独立兼容入口：[PRINCIPLES.md](PRINCIPLES.md)（与 `DOC-02` 保持一致）。
 

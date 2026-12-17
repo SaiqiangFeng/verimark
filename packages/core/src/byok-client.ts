@@ -204,6 +204,33 @@ export async function enrichReportWithByok(
     (d) => d.path !== targetInput.path && d.kind !== 'image'
   );
 
+  const triage = report.decisionTriage;
+  const hasTriage = Boolean(triage && triage.totalClaimsEvaluated > 0);
+  const l4Targets = hasTriage
+    ? triage!.records.filter(
+        (r) => r.action === 'escalate_l4' || (r.action === 'needs_human' && r.riskClass !== 'low')
+      )
+    : [];
+
+  // Smart On-Demand L4 Routing: when Decision Engine evaluated claims and escalated 0 items,
+  // skip the expensive generative L4 call completely!
+  if (hasTriage && l4Targets.length === 0) {
+    const updatedBlindSpots = report.coverage.uncheckedBlindSpots.filter(
+      (b) => !b.startsWith('未配置 BYOK 大模型 API') && !b.startsWith('未连接可选 AI 辅助模型')
+    );
+    return {
+      ...report,
+      coverage: {
+        ...report.coverage,
+        checkedScopes: [
+          ...report.coverage.checkedScopes,
+          `智能分流按需路由：已评估 ${triage!.totalClaimsEvaluated} 条断言，无须升级 L4 深度生成审查（已跳过高成本生成调用）`,
+        ],
+        uncheckedBlindSpots: updatedBlindSpots,
+      },
+    };
+  }
+
   const systemPrompt = [
     '你是 VeriMark 严谨的真实性与一致性审查裁判。',
     '核心铁律：',
@@ -218,12 +245,28 @@ export async function enrichReportWithByok(
     .map((b) => `--- 基准参考：${b.path} ---\n${b.content.slice(0, 3500)}`)
     .join('\n\n');
 
+  const focusedTriageBlock =
+    hasTriage && l4Targets.length > 0 && l4Targets.length < triage!.totalClaimsEvaluated
+      ? [
+          `【智能分流聚焦清单（共 ${l4Targets.length}/${triage!.totalClaimsEvaluated} 条升级断言，请优先围绕以下片段深度核查，避免重复扫描已放行低风险段落）】`,
+          ...l4Targets
+            .slice(0, 15)
+            .map(
+              (r, idx) =>
+                `${idx + 1}. [${r.claimId} · ${r.filePath}#L${r.lineStart} · ${r.action}/${r.reasonCode}] 「${r.quoteExcerpt}」`
+            ),
+        ].join('\n')
+      : '';
+
   const userPrompt = [
     `当前审查模式：${report.mode}｜项目类型：${report.profile.name}`,
     customInstruction ? `用户自定义审查要求：${customInstruction}` : '',
+    focusedTriageBlock,
     baselineContext ? `【对照基准文档】\n${baselineContext}` : '【对照基准文档】无（仅单文档深度语义审查）',
     `【待检主文档：${parsedTarget.path}】\n${parsedTarget.normalizedText.slice(0, 12000)}`,
-    '请找出确定性规则容易漏掉的隐性语义冲突、汇报夸大、逻辑跳跃、未验证硬事实或违背基准的细节（最多返回 10 条最高价值发现）。',
+    focusedTriageBlock
+      ? '请重点针对上述智能分流升级的高风险/低置信度片段，结合基准文档排查隐性语义冲突、逻辑跳跃、未验证硬事实或夸大表述（最多返回 10 条最高价值发现，exactQuote 必须逐字取自待检主文档）。'
+      : '请找出确定性规则容易漏掉的隐性语义冲突、汇报夸大、逻辑跳跃、未验证硬事实或违背基准的细节（最多返回 10 条最高价值发现）。',
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -271,6 +314,7 @@ export async function enrichReportWithByok(
       severity,
       category: 'epistemic',
       origin: 'byok_llm',
+      verificationLayer: 'L4_byok_llm',
       anchor,
       explanation: `${item.explanation}（注：本条由 ${config.provider}/${config.model} 语义推断生成，需人工复核确认。）`,
       evidenceRefs: item.baselineExcerpt
@@ -304,13 +348,17 @@ export async function enrichReportWithByok(
   const { counts, verdict, verdictSummary } = computeCountsAndVerdict(mergedAnnotations);
 
   const updatedBlindSpots = report.coverage.uncheckedBlindSpots.filter(
-    (b) => !b.startsWith('未配置 BYOK 大模型 API')
+    (b) => !b.startsWith('未配置 BYOK 大模型 API') && !b.startsWith('未连接可选 AI 辅助模型')
   );
   if (rejectedCount > 0) {
     updatedBlindSpots.push(
       `防幻觉锚点校验器拦截并丢弃了 ${rejectedCount} 条无法在原文中精确定位的模型输出。`
     );
   }
+
+  const scopeNote = focusedTriageBlock
+    ? `BYOK 语义交叉审查（${config.provider} / ${config.model}，按智能分流聚焦 ${l4Targets.length}/${triage!.totalClaimsEvaluated} 条升级断言，经原文精确子串校验）`
+    : `BYOK 语义交叉审查（${config.provider} / ${config.model}，经原文精确子串校验）`;
 
   return {
     ...report,
@@ -320,10 +368,7 @@ export async function enrichReportWithByok(
     annotations: mergedAnnotations,
     coverage: {
       ...report.coverage,
-      checkedScopes: [
-        ...report.coverage.checkedScopes,
-        `BYOK 语义交叉审查（${config.provider} / ${config.model}，经原文精确子串校验）`,
-      ],
+      checkedScopes: [...report.coverage.checkedScopes, scopeNote],
       uncheckedBlindSpots: updatedBlindSpots,
       apiUsed: true,
       providerModel: `${config.provider}/${config.model}`,

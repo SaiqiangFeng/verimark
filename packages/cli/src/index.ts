@@ -2,9 +2,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  createGeminiDecisionAdapter,
   createPatchFromAnnotation,
   enrichReportWithByok,
   inspectDocuments,
+  runDecisionTriageOnReport,
   runLiveSourceVerification,
   type AuditMode,
   type ByokConfig,
@@ -50,6 +52,9 @@ inspect 常用选项:
   --redline <禁用词>          附加自定义红线禁用词（可多次指定）
   --disable <ruleId>          关闭指定检查规则（可多次指定）
   --out <目录>                外骨骼配件包输出目录（默认 .verimark）
+  --decision                  启用概率分流决策引擎（默认 gemini-decision-2，读 GEMINI_API_KEY，零输出 Token）
+  --decision-model <id>       指定概率分流模型 ID（默认 gemini-decision-2）
+  --decision-paid             标记当前为付费 API 层级（用于隐私声明与账单标注）
   --byok                      启用自带大模型辅助深度审查（从环境变量读取 API Key，绝不写入账本）
 `);
 }
@@ -90,6 +95,20 @@ function resolveEnvByok(): ByokConfig | undefined {
   };
 }
 
+function resolveEnvDecisionAdapter(single: Record<string, string>, bools: Set<string>) {
+  const apiKey = (process.env.VERIMARK_DECISION_API_KEY ?? process.env.GEMINI_API_KEY ?? '').trim();
+  if (!apiKey) return undefined;
+  const model = single['decision-model'] ?? process.env.VERIMARK_DECISION_MODEL ?? 'gemini-decision-2';
+  const isPaidTier = bools.has('decision-paid') || process.env.VERIMARK_DECISION_PAID === '1';
+  const baseUrl = process.env.VERIMARK_DECISION_BASE_URL;
+  return createGeminiDecisionAdapter({
+    apiKey,
+    model,
+    baseUrl,
+    isPaidTier,
+  });
+}
+
 function parseFlags(args: string[]): {
   positional: string[];
   single: Record<string, string>;
@@ -101,7 +120,16 @@ function parseFlags(args: string[]): {
   const multi: Record<string, string[]> = {};
   const bools = new Set<string>();
   const multiFlags = new Set(['baseline', 'redline', 'disable']);
-  const boolFlags = new Set(['byok', 'verify-live', 'export-annotated', 'help', 'h', 'confirm']);
+  const boolFlags = new Set([
+    'byok',
+    'decision',
+    'decision-paid',
+    'verify-live',
+    'export-annotated',
+    'help',
+    'h',
+    'confirm',
+  ]);
 
   for (let i = 0; i < args.length; i++) {
     const token = args[i];
@@ -148,6 +176,17 @@ function printSummary(report: InspectionReport, outDir: string, annotatedCopies:
   console.log(
     `五类统计: 已核实 ${Math.max(0, report.counts.verified - citedPending)} | 已附出处待核验 ${citedPending} | 缺出处 ${report.counts.unverified} | 冲突高危 ${report.counts.conflict} | 推断/信号 ${report.counts.inference} | 未明/盲区 ${report.counts.unknown}`
   );
+  if (report.decisionTriage) {
+    const dt = report.decisionTriage;
+    console.log(
+      `概率分流 (${dt.provider}/${dt.modelId}): 评估 ${dt.totalClaimsEvaluated} 条 | 自动放行 ${dt.counts.auto_pass} | 抽检 ${dt.counts.spot_check} | 升级L4 ${dt.counts.escalate_l4} | 人工复核 ${dt.counts.needs_human} | 硬阻断 ${dt.counts.hard_block} | 红线接管 ${dt.deterministicOverrides}`
+    );
+    if (dt.usage) {
+      console.log(
+        `分流消耗: 输入 ${dt.usage.totalInputTokens} tokens | 输出 ${dt.usage.totalOutputTokens} tokens | 延迟 ${dt.usage.latencyMs}ms | 预估成本 $${dt.usage.estimatedCostUsd.toFixed(6)}${dt.usage.pdfStrategy ? ` | PDF策略: ${dt.usage.pdfStrategy.mode}` : ''}`
+      );
+    }
+  }
   if (report.imageForensics.length > 0) {
     console.log(`图片取证: 共检查 ${report.imageForensics.length} 张图片`);
     for (const img of report.imageForensics) {
@@ -236,6 +275,24 @@ async function cmdInspect(args: string[]): Promise<void> {
     report = await runLiveSourceVerification(report, documents, {
       resolveHostIps: nodeResolveHostIps,
     });
+  }
+
+  if (bools.has('decision')) {
+    const adapter = resolveEnvDecisionAdapter(single, bools);
+    if (!adapter) {
+      console.error('提示：已指定 --decision，但未检测到 GEMINI_API_KEY / VERIMARK_DECISION_API_KEY，已跳过概率分流并保留离线确定性结果。');
+    } else {
+      console.log(`正在调用概率分流引擎 (${adapter.provider}/${adapter.modelId}，零输出 Token)...`);
+      try {
+        const triaged = await runDecisionTriageOnReport(report, documents, adapter);
+        report = triaged.report;
+        for (const w of triaged.warnings) {
+          console.error(`  [分流提示] ${w}`);
+        }
+      } catch (err) {
+        console.error(`概率分流调用失败（已保留离线确定性结果）：${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
   }
 
   if (bools.has('byok')) {

@@ -1,8 +1,8 @@
 {
   "schemaVersion": "0.4.0",
   "toolVersion": "0.4.0",
-  "reportId": "rep_00rgwv2",
-  "generatedAt": "2026-12-17T13:16:57.897Z",
+  "reportId": "rep_0ne04zz",
+  "generatedAt": "2026-12-17T13:35:17.268Z",
   "mode": "full",
   "workflow": "project_audit",
   "activeTasks": [
@@ -23,17 +23,17 @@
   "verdict": "PASS",
   "verdictSummary": "在本次已覆盖检查范围内未发现阻断性冲突或未核高危项（注意：PASS 仅代表当前覆盖范围无阻断，不代表全文获得绝对真实性认证）。",
   "counts": {
-    "verified": 48,
-    "citedUnverified": 0,
+    "verified": 55,
+    "citedUnverified": 1,
     "unverified": 0,
     "conflict": 0,
     "inference": 0,
     "unknown": 0,
-    "total": 48,
+    "total": 55,
     "blockers": 0,
     "high": 0,
     "medium": 0,
-    "info": 48
+    "info": 55
   },
   "scholarSummary": {
     "genre": "technical_spec",
@@ -54,10 +54,10 @@
     "echoChamberNote": "全文未检测到任何外部链接、DOI 或参考文献，事实主张处于“无源闭环”状态。",
     "oneLineVerdict": "当前已覆盖规则下整体逻辑平稳（含 0 处具身/自主思考锚点），如需核验外部链接真伪可一键开启 L2 联网验真。",
     "claimGrounding": {
-      "totalSentences": 130,
-      "verifiableClaims": 130,
-      "groundedClaims": 48,
-      "citedUnverifiedClaims": 0,
+      "totalSentences": 135,
+      "verifiableClaims": 135,
+      "groundedClaims": 54,
+      "citedUnverifiedClaims": 1,
       "unverifiedClaims": 0,
       "conflictClaims": 0,
       "rhetoricExempted": 0
@@ -85,15 +85,15 @@
   "primaryDocument": {
     "path": "README.md",
     "kind": "markdown",
-    "content": "# VeriMark\n\n> **让每一份重要材料，都经得起认真审阅。**\n> **VeriMark v0.4.0** 是一款面向 AI 时代高密度材料的**非破坏性审校红笔手稿（Proof-Sheet）与验真外骨骼**——不修改原件，即可为文章、学生作业、科研资料、管理汇报、网页、Word (`.docx`)、PDF、图片及多文件项目包叠加清晰的核验批注、来源可靠度分布、跨文件对照表、审阅行动清单与安全改写建议。\n\n---\n\n## 为什么需要 VeriMark？\n\n当每一份作业、研报、汇报、提案和网页文章都可能混杂 AI 生成与二手转述时，真正稀缺的不是“产出速度”，而是**审阅者的注意力与可复核的依据**：\n\n- **黑盒“AI 检测器”**：只给出一个无法复核的“AI 率 XX%”玄学数字，误伤严肃写作者，也回答不了“究竟哪一句失实、哪条参考文献是编造的”。\n- **返工式批改**：发现问题只能打回重写，高成本且容易破坏原稿上下文。\n\n**VeriMark 的解法：先让人看懂，再让人信服——把“发现问题 → 找到依据 → 完成审阅”外置为可追溯、不篡改原件的审校外骨骼。**\n\n| 维度 | 传统 AI 检测 / 人工通读 | VeriMark v0.4.0 审校方案 |\n|---|---|---|\n| **结论诚实度** | 伪精确 0–100 分或玄学 AI% | 严格三态结论（**通过** `PASS` / **建议复核** `NEEDS_HUMAN` / **严重问题** `FAIL`），明确区分「已核实」与「仅附出处·待核验」，绝不虚构综合分 |\n| **双工作流边界** | 单篇与复杂工程混为一谈 | **单篇速审（`quick_review`）** 独立完整不残缺；**项目审计（`project_audit`）** 聚焦多文件指标对照、基准红线回扫、真人签核与下游防踩坑 |\n| **按任务自由组合** | 固定模板难以覆盖交叉需求 | **6 项正交审查任务**自由开关（核对事实 / 核对数据 / 核对来源 / 检查前后一致 / 发现潜在风险 / 检查交付完整），7 套场景作为快捷预设保留兼容 |\n| **中学生可读界面** | 满屏内部缩写与工程术语 | 默认界面全程自然中文，每条卡片直答四个核心问题（哪里有问题 / 为什么值得注意 / 依据与来源状态 / 建议怎么处理）；专业代号与审计字段收纳于「查看技术核验明细」折叠区 |\n| **审阅闭环与交付** | 看完告警无处落地 | 内置**审阅行动清单**（待处理 / 人工已核实 / 已挂补丁 / 已接受风险），原件零改动一键另存 **Word 原生批注（`.docx`）**、**PDF 原生便签（`.pdf`）**、眉批 Markdown、离线 HTML 与开放账本 |\n\n---\n\n## 融合的领域前沿方法与工程安全标准\n\nVeriMark 在轻量化架构内扎实落地多项事实核查、数字溯源与工程安全标准（完整规范见 [docs/README.md](docs/README.md)、[docs/EVIDENCE-AND-RULES.md](docs/EVIDENCE-AND-RULES.md) 与 [docs/ARCHITECTURE-AND-SECURITY.md](docs/ARCHITECTURE-AND-SECURITY.md)）：\n\n1. **学术撤稿与真伪文献联网查证（Crossref / OpenAlex / arXiv）**：免费免配置直连公开学术库，揪出 AI 编造的假 DOI 与悬空引文 `[n]`，主动解析 Crossref `update-to` / `is-retracted-by` 与 OpenAlex `is_retracted` 撤稿标记，并严格区分「仅附出处待核验（`cited_unverified`）」「来源存在（`source_exists`）」与「已核实支持（`source_supports`）」。\n2. **逐句核对拆解与报表法务级验算**：按句粒度拆解文档的可核查陈述（已核实 / 仅附出处待核验 / 缺出处待核 / 存在冲突 / 修辞豁免），并自动对表格合计行加总误差与**构成占比之和偏离 100%** 进行确定性硬核验。\n3. **三步查证线索（SIFT 框架）**：每条待核批注均生成结构化「三步查证线索」（1. 查来源背景 / 2. 找独立报道 / 3. 追原始出处），帮助审阅者直达一手原典而非困在二手转述回声室。\n4. **IPTC `DigitalSourceType` 与 C2PA JUMBF 二进制元数据提取**：解析 PNG `caBX` / `tEXt` / `iTXt`、JPEG EXIF 与 XMP 元数据，识别 AI 生图参数与相机 EXIF，并显式标明核验深度（当前仅提取元数据/容器声明，未执行 CA 密码学验签）。\n5. **W3C Web Annotation 锚点与 P0 工程安全防护**：采用标准 `TextQuoteSelector` + 轻量 PROV-O 核验记录；联网抓取与查证全程启用手动逐跳防 SSRF 重定向校验、DNS 实解 IPv4/IPv6 内网拦截、流式响应体上限熔断、自带模型密钥脱敏与 `.docx` 防压缩炸弹保护。\n\n---\n\n## 快捷场景预设与六大审查任务\n\n既可以直接勾选 6 项审查任务（`fact_check` / `data_check` / `source_check` / `consistency_check` / `risk_review` / `delivery_review`），也可以使用 7 套快捷场景预设（[profiles/](profiles/)）一键带出推荐组合：\n\n| 审阅场景 | 快捷预设（[profiles/](profiles/)） | 核心抓手与审校输出 |\n|---|---|---|\n| **教授审学生作业** | `academic-homework` | 引文编号闭环 + Crossref/OpenAlex 撤稿与假 DOI 查证 + **自主思考锚点 vs 套话信号对照** + 口试追问提纲 |\n| **高管审季度汇报** | `executive-report` | 表格分项加总与占比之和硬验算 + 缺分母高增长陷阱（见 [q4-exec-briefing.md](examples/sample-executive-deck/q4-exec-briefing.md)）+ 计划冒充完成 + 会上 Top 3 追问 |\n| **科研员查资料** | `research-dossier` | **来源可靠度分布**（一手原典 vs 匿名转述回声预警）+ 样本量/时间窗/对照组缺项核查 + 三步查证线索 |\n| **文章阅读与项目审计** | `article-essay` / `aigc-creative` / `software-delivery` | 文学修辞自动保护 + Chrome 网页原地批注 + 多文件指标与红线对照 + 图片元数据检查与规格对齐 |\n\n---\n\n## 快速开始\n\n需要 Node.js >= 20。\n\n```bash\nnpm install\nnpm run build\nnpm test\n```\n\n### 1. 启动交互式审校工作台（单篇速审 / 项目审计）\n\n```bash\nnode packages/cli/dist/index.js studio --port 4173\n```\n\n工作台默认呈现 **六大审查任务栏**、**文档风险地图 + 来源可靠度分布 + 审阅行动清单** 与 **红笔审校双栏手稿**；支持直接拖入 `.docx` / `.pdf` / `.md` / `.csv` / 图片、一键 **联网查证来源**、导入多文件后温和切换 **项目审计（多文件对照）**，并一键另存带 **Word / PDF 原生批注** 的副本。\n\n### 2. CLI 命令行审查、自由任务组合与另存原生批注版\n\n```bash\n# 单篇速审学生作业（默认离线秒出初审与口试追问）\nnode packages/cli/dist/index.js inspect examples/sample-student-homework/student-essay.md\n\n# 按任务自由组合规则（仅核对数据 + 发现潜在风险）\nnode packages/cli/dist/index.js inspect examples/sample-executive-deck/q4-exec-briefing.md --tasks data_check,risk_review\n\n# 开启免费公开库联网查证（Crossref/OpenAlex 撤稿检测 + arXiv + URL 存活）\nnode packages/cli/dist/index.js inspect examples/sample-student-homework/student-essay.md --verify-live\n\n# 审查 Word (.docx) 或 PDF (.pdf) 并另存带原生批注的副本（原件零改动）\nnode packages/cli/dist/index.js inspect report.docx --export-annotated\nnode packages/cli/dist/index.js inspect paper.pdf --profile academic-homework --verify-live --export-annotated\n\n# 项目审计模式：多文档口径对照 + 基准红线回扫 + 图片元数据检查\nnode packages/cli/dist/index.js inspect examples/sample-aigc --mode full --profile aigc-creative --out /tmp/demo-full\n\n# 挂载非破坏性外骨骼补丁\nnode packages/cli/dist/index.js patch add --dir /tmp/demo-full --type risk --summary \"占位图待重绘\" --content \"终版渲染前须去除违规道具。\" --confirm\n\n# 对当前仓库执行自身交付自检（对照权威追踪表与历史归档规格）\nnode packages/cli/dist/index.js self-check\n```\n\n### 3. 可选自带大模型（BYOK）语义增强\n\nVeriMark 严禁将任何 API Key 写入账本或仓库。如需调用大模型执行深层语义复核，通过环境变量临时传入即可（支持 OpenAI 兼容 / Gemini / Anthropic / Ollama）：\n\n```bash\nVERIMARK_PROVIDER=openai-compatible \\\nVERIMARK_MODEL=gpt-4o-mini \\\nVERIMARK_API_KEY=your_key_here \\\nnode packages/cli/dist/index.js inspect examples/sample-executive-deck/q4-exec-briefing.md --byok\n```\n\n所有模型输出均经过**原文子串锚点防幻觉校验**，在原稿中找不到定位的质疑会被自动丢弃。\n\n### 4. Chrome Manifest V3 网页原地审校插件\n\n执行 `npm run build` 后，在 Chrome 打开 `chrome://extensions/` → 开启开发者模式 →「加载已解压的扩展程序」→ 选择 `packages/extension/dist/`。可在任意网页原地浮现 Shadow DOM 审校手记与微型风险地图，支持切换文学修辞保护与**一键另存离线批注版 `.html`**。\n\n### 5. GitHub Action 自动外骨骼巡检\n\n内置可复用 Composite Action（[action.yml](action.yml)）与自动巡检工作流（[.github/workflows/verimark-audit.yml](.github/workflows/verimark-audit.yml)），可在任意仓库接入 PR 审校：\n\n```yaml\n- name: Run VeriMark Exoskeleton Audit\n  uses: SaiqiangFeng/verimark@main\n  with:\n    target: docs/\n    mode: full\n    profile: auto\n    verify-live: 'false'\n    export-annotated: 'true'\n```\n\n---\n\n## 仓库结构与权威文档\n\n```text\nverimark/\n├── packages/\n│   ├── core/          # 纯 TS 内核（安全防护、六大任务组合、跨文档对照、单一裁决引擎、证据状态、DOCX/PDF 原生批注）\n│   ├── cli/           # CLI 工具（inspect / studio / patch / self-check）、Node DNS 安全校验、PDF 解析与本地 Studio 服务\n│   ├── web/           # Master Proof-Sheet 审校工作台（单篇速审/项目审计、行动闭环清单、多文件对照与 SVG 可视化）\n│   └── extension/     # Chrome Manifest V3 网页原地审校浮层插件\n├── profiles/          # 7 套与源码全量同步的快捷场景预设 JSON\n├── examples/          # 开放演示样本（4 大单篇审阅场景 + AIGC 多文档项目审计样本）\n├── docs/              # 7 份精简高密度权威文档（索引见 docs/README.md）\n│   ├── README.md                    # 文档总目录与权威顺位\n│   ├── CHARTER-AND-PRD.md           # 产品总纲、单篇速审/项目审计边界与六大任务组合架构\n│   ├── EVIDENCE-AND-RULES.md        # 证据与来源核验状态标准、三态裁决定义与 C2PA 分级标准\n│   ├── ARCHITECTURE-AND-SECURITY.md # 系统架构、W3C/PROV-O 数据模型与 P0 安全机制\n│   ├── DESIGN-AND-VIZ.md            # Master Proof-Sheet 视觉规范、五套可视化与人话转译表\n│   ├── TRACEABILITY-AND-TESTS.md    # 需求→实现→测试追踪表与回归质量门禁\n│   ├── CHANGELOG-AND-LIMITATIONS.md # 版本变更记录、公开已知限制与 V0.5 盲测路线图\n│   └── archive/                     # 历史版本规格归档（SPEC-v0.1 ~ SPEC-v0.3）\n├── action.yml         # 可复用 GitHub Action 自动外骨骼巡检\n├── .github/workflows/ # CI 测试、自身交付自检与 PR 审校评论\n├── tests/             # Vitest 核心功能、安全对抗与工作流回归套件\n└── .verimark/         # 本工具对自己仓库跑出的自身交付自检外骨骼包\n```\n\n---\n\n## 本仓库自身交付自检（Dogfooding）\n\n根目录 [.verimark/](.verimark/) 由 `verimark self-check` 实时运行生成，以 [docs/TRACEABILITY-AND-TESTS.md](docs/TRACEABILITY-AND-TESTS.md)、[docs/EVIDENCE-AND-RULES.md](docs/EVIDENCE-AND-RULES.md) 及历史归档 [docs/archive/SPEC-v0.1.md](docs/archive/SPEC-v0.1.md)、[docs/archive/SPEC-v0.2.md](docs/archive/SPEC-v0.2.md)、[docs/archive/SPEC-v0.3.md](docs/archive/SPEC-v0.3.md) 为基准，反向核验 README 命令与代码实现映射（注：`self-check` 仅检验仓库内部一致性，不替代后续 V0.5 真实世界盲测；公开已知限制见 [docs/CHANGELOG-AND-LIMITATIONS.md](docs/CHANGELOG-AND-LIMITATIONS.md)）：\n\n- [.verimark/audit-report.md](.verimark/audit-report.md)\n- [.verimark/effective-overrides.md](.verimark/effective-overrides.md)\n- [.verimark/human-signoff.md](.verimark/human-signoff.md)\n- [.verimark/report.html](.verimark/report.html)\n\n---\n\n## License\n\nMIT\n"
+    "content": "# VeriMark\n\n> **让每一份重要材料，都经得起认真审阅。**\n> **VeriMark v0.4.0** 是一款面向 AI 时代高密度材料的**非破坏性审校红笔手稿（Proof-Sheet）与验真外骨骼**——不修改原件，即可为文章、学生作业、科研资料、管理汇报、网页、Word (`.docx`)、PDF、图片及多文件项目包叠加清晰的核验批注、来源可靠度分布、跨文件对照表、审阅行动清单与安全改写建议。\n\n---\n\n## 为什么需要 VeriMark？\n\n当每一份作业、研报、汇报、提案和网页文章都可能混杂 AI 生成与二手转述时，真正稀缺的不是“产出速度”，而是**审阅者的注意力与可复核的依据**：\n\n- **黑盒“AI 检测器”**：只给出一个无法复核的“AI 率 XX%”玄学数字，误伤严肃写作者，也回答不了“究竟哪一句失实、哪条参考文献是编造的”。\n- **返工式批改**：发现问题只能打回重写，高成本且容易破坏原稿上下文。\n\n**VeriMark 的解法：先让人看懂，再让人信服——把“发现问题 → 找到依据 → 完成审阅”外置为可追溯、不篡改原件的审校外骨骼。**\n\n| 维度 | 传统 AI 检测 / 人工通读 | VeriMark v0.4.0 审校方案 |\n|---|---|---|\n| **结论诚实度** | 伪精确 0–100 分或玄学 AI% | 严格三态结论（**通过** `PASS` / **建议复核** `NEEDS_HUMAN` / **严重问题** `FAIL`），明确区分「已核实」与「仅附出处·待核验」，绝不虚构综合分 |\n| **双工作流边界** | 单篇与复杂工程混为一谈 | **单篇速审（`quick_review`）** 独立完整不残缺；**项目审计（`project_audit`）** 聚焦多文件指标对照、基准红线回扫、真人签核与下游防踩坑 |\n| **按任务自由组合** | 固定模板难以覆盖交叉需求 | **6 项正交审查任务**自由开关（核对事实 / 核对数据 / 核对来源 / 检查前后一致 / 发现潜在风险 / 检查交付完整），7 套场景作为快捷预设保留兼容 |\n| **中学生可读界面** | 满屏内部缩写与工程术语 | 默认界面全程自然中文，每条卡片直答四个核心问题（哪里有问题 / 为什么值得注意 / 依据与来源状态 / 建议怎么处理）；专业代号与审计字段收纳于「查看技术核验明细」折叠区 |\n| **审阅闭环与交付** | 看完告警无处落地 | 内置**审阅行动清单**（待处理 / 人工已核实 / 已挂补丁 / 已接受风险），原件零改动一键另存 **Word 原生批注（`.docx`）**、**PDF 原生便签（`.pdf`）**、眉批 Markdown、离线 HTML 与开放账本 |\n\n---\n\n## 融合的领域前沿方法与工程安全标准\n\nVeriMark 在轻量化架构内扎实落地多项事实核查、数字溯源与工程安全标准（完整规范见 [docs/README.md](docs/README.md)、[docs/EVIDENCE-AND-RULES.md](docs/EVIDENCE-AND-RULES.md) 与 [docs/ARCHITECTURE-AND-SECURITY.md](docs/ARCHITECTURE-AND-SECURITY.md)）：\n\n1. **学术撤稿与真伪文献联网查证（Crossref / OpenAlex / arXiv）**：免费免配置直连公开学术库，揪出 AI 编造的假 DOI 与悬空引文 `[n]`，主动解析 Crossref `update-to` / `is-retracted-by` 与 OpenAlex `is_retracted` 撤稿标记，并严格区分「仅附出处待核验（`cited_unverified`）」「来源存在（`source_exists`）」与「已核实支持（`source_supports`）」。\n2. **逐句核对拆解与报表法务级验算**：按句粒度拆解文档的可核查陈述（已核实 / 仅附出处待核验 / 缺出处待核 / 存在冲突 / 修辞豁免），并自动对表格合计行加总误差与**构成占比之和偏离 100%** 进行确定性硬核验。\n3. **三步查证线索（SIFT 框架）**：每条待核批注均生成结构化「三步查证线索」（1. 查来源背景 / 2. 找独立报道 / 3. 追原始出处），帮助审阅者直达一手原典而非困在二手转述回声室。\n4. **IPTC `DigitalSourceType` 与 C2PA JUMBF 二进制元数据提取**：解析 PNG `caBX` / `tEXt` / `iTXt`、JPEG EXIF 与 XMP 元数据，识别 AI 生图参数与相机 EXIF，并显式标明核验深度（当前仅提取元数据/容器声明，未执行 CA 密码学验签）。\n5. **W3C Web Annotation 锚点与 P0 工程安全防护**：采用标准 `TextQuoteSelector` + 轻量 PROV-O 核验记录；联网抓取与查证全程启用手动逐跳防 SSRF 重定向校验、DNS 实解 IPv4/IPv6 内网拦截、流式响应体上限熔断、自带模型密钥脱敏与 `.docx` 防压缩炸弹保护。\n\n---\n\n## 快捷场景预设与六大审查任务\n\n既可以直接勾选 6 项审查任务（`fact_check` / `data_check` / `source_check` / `consistency_check` / `risk_review` / `delivery_review`），也可以使用 7 套快捷场景预设（[profiles/](profiles/)）一键带出推荐组合：\n\n| 审阅场景 | 快捷预设（[profiles/](profiles/)） | 核心抓手与审校输出 |\n|---|---|---|\n| **教授审学生作业** | `academic-homework` | 引文编号闭环 + Crossref/OpenAlex 撤稿与假 DOI 查证 + **自主思考锚点 vs 套话信号对照** + 口试追问提纲 |\n| **高管审季度汇报** | `executive-report` | 表格分项加总与占比之和硬验算 + 缺分母高增长陷阱（见 [q4-exec-briefing.md](examples/sample-executive-deck/q4-exec-briefing.md)）+ 计划冒充完成 + 会上 Top 3 追问 |\n| **科研员查资料** | `research-dossier` | **来源可靠度分布**（一手原典 vs 匿名转述回声预警）+ 样本量/时间窗/对照组缺项核查 + 三步查证线索 |\n| **文章阅读与项目审计** | `article-essay` / `aigc-creative` / `software-delivery` | 文学修辞自动保护 + Chrome 网页原地批注 + 多文件指标与红线对照 + 图片元数据检查与规格对齐 |\n\n---\n\n## 快速开始\n\n需要 Node.js >= 20。\n\n```bash\nnpm install\nnpm run build\nnpm test\n```\n\n### 1. 启动交互式审校工作台（单篇速审 / 项目审计）\n\n```bash\nnode packages/cli/dist/index.js studio --port 4173\n```\n\n工作台默认呈现 **六大审查任务栏**、**文档风险地图 + 来源可靠度分布 + 审阅行动清单** 与 **红笔审校双栏手稿**；支持直接拖入 `.docx` / `.pdf` / `.md` / `.csv` / 图片、一键 **联网查证来源**、导入多文件后温和切换 **项目审计（多文件对照）**，并一键另存带 **Word / PDF 原生批注** 的副本。\n\n### 2. CLI 命令行审查、自由任务组合与另存原生批注版\n\n```bash\n# 单篇速审学生作业（默认离线秒出初审与口试追问）\nnode packages/cli/dist/index.js inspect examples/sample-student-homework/student-essay.md\n\n# 按任务自由组合规则（仅核对数据 + 发现潜在风险）\nnode packages/cli/dist/index.js inspect examples/sample-executive-deck/q4-exec-briefing.md --tasks data_check,risk_review\n\n# 开启免费公开库联网查证（Crossref/OpenAlex 撤稿检测 + arXiv + URL 存活）\nnode packages/cli/dist/index.js inspect examples/sample-student-homework/student-essay.md --verify-live\n\n# 审查 Word (.docx) 或 PDF (.pdf) 并另存带原生批注的副本（原件零改动）\nnode packages/cli/dist/index.js inspect report.docx --export-annotated\nnode packages/cli/dist/index.js inspect paper.pdf --profile academic-homework --verify-live --export-annotated\n\n# 项目审计模式：多文档口径对照 + 基准红线回扫 + 图片元数据检查\nnode packages/cli/dist/index.js inspect examples/sample-aigc --mode full --profile aigc-creative --out /tmp/demo-full\n\n# 挂载非破坏性外骨骼补丁\nnode packages/cli/dist/index.js patch add --dir /tmp/demo-full --type risk --summary \"占位图待重绘\" --content \"终版渲染前须去除违规道具。\" --confirm\n\n# 对当前仓库执行自身交付自检（对照权威追踪表与历史归档规格）\nnode packages/cli/dist/index.js self-check\n```\n\n### 3. 可选自带大模型（BYOK）与概率分流决策引擎（Decision Engine）\n\nVeriMark 严禁将任何 API Key 写入账本或仓库，不配置任何密钥即可完整使用离线核验与免费公开库查证。如需进一步开启可选概率分流（零输出 Token 筛选高风险断言，确定性红线与证据缺口仍由本地代码兜底，架构详见 [docs/DECISION-ENGINE.md](docs/DECISION-ENGINE.md)）或大模型深度语义复核，可通过环境变量临时传入：\n\n```bash\n# 可选概率分流（默认 gemini-decision-2，读 GEMINI_API_KEY；付费层级可加 --decision-paid）\nGEMINI_API_KEY=your_key_here \\\nnode packages/cli/dist/index.js inspect examples/sample-executive-deck/q4-exec-briefing.md --decision\n\n# 可选自带大模型（BYOK）深度语义交叉审查（支持 OpenAI 兼容 / Gemini / Anthropic / Ollama）\nVERIMARK_PROVIDER=openai-compatible \\\nVERIMARK_MODEL=gpt-4o-mini \\\nVERIMARK_API_KEY=your_key_here \\\nnode packages/cli/dist/index.js inspect examples/sample-executive-deck/q4-exec-briefing.md --byok\n```\n\n所有深度生成模型输出均经过**原文子串锚点防幻觉校验**，在原稿中找不到定位的质疑会被自动丢弃；概率分流输出受纯代码三轴决策核约束，绝不直接覆盖确定性红线。\n\n### 4. Chrome Manifest V3 网页原地审校插件\n\n执行 `npm run build` 后，在 Chrome 打开 `chrome://extensions/` → 开启开发者模式 →「加载已解压的扩展程序」→ 选择 `packages/extension/dist/`。可在任意网页原地浮现 Shadow DOM 审校手记与微型风险地图，支持切换文学修辞保护与**一键另存离线批注版 `.html`**。\n\n### 5. GitHub Action 自动外骨骼巡检\n\n内置可复用 Composite Action（[action.yml](action.yml)）与自动巡检工作流（[.github/workflows/verimark-audit.yml](.github/workflows/verimark-audit.yml)），可在任意仓库接入 PR 审校：\n\n```yaml\n- name: Run VeriMark Exoskeleton Audit\n  uses: SaiqiangFeng/verimark@main\n  with:\n    target: docs/\n    mode: full\n    profile: auto\n    verify-live: 'false'\n    export-annotated: 'true'\n```\n\n---\n\n## 仓库结构与权威文档\n\n```text\nverimark/\n├── packages/\n│   ├── core/          # 纯 TS 内核（安全防护、六大任务组合、跨文档对照、决策引擎与校准、单一裁决、DOCX/PDF 批注）\n│   ├── cli/           # CLI 工具（inspect / studio / patch / self-check）、Node DNS 安全校验、PDF 解析与本地 Studio 服务\n│   ├── web/           # Master Proof-Sheet 审校工作台（单篇速审/项目审计、行动闭环清单、多文件对照与 SVG 可视化）\n│   └── extension/     # Chrome Manifest V3 网页原地审校浮层插件\n├── profiles/          # 7 套与源码全量同步的快捷场景预设 JSON\n├── examples/          # 开放演示样本（4 大单篇审阅场景 + AIGC 多文档项目审计样本）\n├── docs/              # 权威文档体系（索引见 docs/README.md）\n│   ├── README.md                    # 文档总目录与权威顺位\n│   ├── CHARTER-AND-PRD.md           # 产品总纲、单篇速审/项目审计边界与六大任务组合架构\n│   ├── EVIDENCE-AND-RULES.md        # 证据与来源核验状态标准、三态裁决定义与 C2PA 分级标准\n│   ├── ARCHITECTURE-AND-SECURITY.md # 系统架构、W3C/PROV-O 数据模型与 P0 安全机制\n│   ├── DESIGN-AND-VIZ.md            # Master Proof-Sheet 视觉规范、五套可视化与人话转译表\n│   ├── TRACEABILITY-AND-TESTS.md    # 需求→实现→测试追踪表与回归质量门禁\n│   ├── CHANGELOG-AND-LIMITATIONS.md # 版本变更记录、公开已知限制与 V0.5 盲测路线图\n│   ├── DECISION-ENGINE.md           # 可选概率分流、gemini-decision-2 适配器与概率校准架构附录\n│   └── archive/                     # 历史版本规格归档（SPEC-v0.1 ~ SPEC-v0.3）\n├── action.yml         # 可复用 GitHub Action 自动外骨骼巡检\n├── .github/workflows/ # CI 测试、自身交付自检与 PR 审校评论\n├── tests/             # Vitest 核心功能、安全对抗、工作流与决策引擎回归套件\n└── .verimark/         # 本工具对自己仓库跑出的自身交付自检外骨骼包\n```\n\n---\n\n## 本仓库自身交付自检（Dogfooding）\n\n根目录 [.verimark/](.verimark/) 由 `verimark self-check` 实时运行生成，以 [docs/TRACEABILITY-AND-TESTS.md](docs/TRACEABILITY-AND-TESTS.md)、[docs/EVIDENCE-AND-RULES.md](docs/EVIDENCE-AND-RULES.md) 及历史归档 [docs/archive/SPEC-v0.1.md](docs/archive/SPEC-v0.1.md)、[docs/archive/SPEC-v0.2.md](docs/archive/SPEC-v0.2.md)、[docs/archive/SPEC-v0.3.md](docs/archive/SPEC-v0.3.md) 为基准，反向核验 README 命令与代码实现映射（注：`self-check` 仅检验仓库内部一致性，不替代后续 V0.5 真实世界盲测；公开已知限制见 [docs/CHANGELOG-AND-LIMITATIONS.md](docs/CHANGELOG-AND-LIMITATIONS.md)）：\n\n- [.verimark/audit-report.md](.verimark/audit-report.md)\n- [.verimark/effective-overrides.md](.verimark/effective-overrides.md)\n- [.verimark/human-signoff.md](.verimark/human-signoff.md)\n- [.verimark/report.html](.verimark/report.html)\n\n---\n\n## License\n\nMIT\n"
   },
   "documents": [
     {
       "path": "docs/TRACEABILITY-AND-TESTS.md",
       "kind": "markdown",
       "tier": "tier0_baseline",
-      "lineCount": 52,
-      "charCount": 4524
+      "lineCount": 63,
+      "charCount": 5643
     },
     {
       "path": "docs/EVIDENCE-AND-RULES.md",
@@ -134,13 +134,65 @@
       "path": "README.md",
       "kind": "markdown",
       "tier": "tier3_summary",
-      "lineCount": 172,
-      "charCount": 7479
+      "lineCount": 178,
+      "charCount": 7966
     }
   ],
   "annotations": [
     {
-      "id": "ann_15wno99",
+      "id": "ann_00w9ipc",
+      "ruleId": "rule:verified-citations",
+      "title": "已附出处·待核验（外链/文献）",
+      "marginNote": "📎 已附出处（尚未联网核验）：请点「联网查证来源」核实来源",
+      "status": "verified",
+      "severity": "info",
+      "category": "citation",
+      "origin": "deterministic",
+      "verificationLayer": "L1_deterministic",
+      "sourceTier": "S1_reputable_secondary",
+      "sourceState": "cited_unverified",
+      "verificationRecord": {
+        "checkedAt": "2026-12-17T13:35:17.268Z",
+        "method": "deterministic_rule",
+        "actor": "verimark:deterministic",
+        "state": "cited_unverified",
+        "note": "仅检测到引用形式，尚未联网核验来源真伪与支持关系"
+      },
+      "register": "factual_claim",
+      "citationVerified": false,
+      "anchor": {
+        "anchorId": "anc_0wvx1fw",
+        "filePath": "docs/TRACEABILITY-AND-TESTS.md",
+        "blockIndex": 25,
+        "lineStart": 41,
+        "lineEnd": 41,
+        "charStart": 3924,
+        "charEnd": 4186,
+        "prefix": "|---|---|---|---| ",
+        "exactQuote": "| `V04-C01` | 横向纯代码确定性决策核：风险 × 置信度 × 证据充分性三轴矩阵、确定性红线绝对支配、OOD `other` 防误放行与全 `[0, 1]` 严格 Schema 校验 | P1 | 已实现并测试 | `packages/core/src/decision-engine.ts`, `packages/core/src/types.ts`, `packages/core/src/deterministic-engine.ts`, `tests/decision-engine.test.ts` |",
+        "suffix": " | `V04-C02` | 可插拔",
+        "w3cSelector": {
+          "type": "TextQuoteSelector",
+          "exact": "| `V04-C01` | 横向纯代码确定性决策核：风险 × 置信度 × 证据充分性三轴矩阵、确定性红线绝对支配、OOD `other` 防误放行与全 `[0, 1]` 严格 Schema 校验 | P1 | 已实现并测试 | `packages/core/src/decision-engine.ts`, `packages/core/src/types.ts`, `packages/core/src/deterministic-engine.ts`, `tests/decision-engine.test.ts` |",
+          "prefix": "|---|---|---|---| ",
+          "suffix": " | `V04-C02` | 可插拔"
+        }
+      },
+      "explanation": "该陈述已附带出处标记（[0, 1]），但离线模式下尚未核验目标链接或文献是否真实存在、以及内容是否支持原句；请勿将「已附出处」等同于「已证实」。",
+      "evidenceRefs": [
+        {
+          "label": "[0, 1]",
+          "kind": "inline_citation",
+          "target": "[0, 1]",
+          "line": 41
+        }
+      ],
+      "suggestedQueries": [],
+      "rewriteOptions": [],
+      "createdAt": "2026-12-17T13:35:17.268Z"
+    },
+    {
+      "id": "ann_14ekkhj",
       "ruleId": "rule:verified-citations",
       "title": "已绑定本地/原典出处（可回溯）",
       "marginNote": "✅ 已绑定本地/原典出处，可直接回溯",
@@ -152,7 +204,7 @@
       "sourceTier": "S0_primary",
       "sourceState": "source_supports",
       "verificationRecord": {
-        "checkedAt": "2026-12-17T13:16:57.897Z",
+        "checkedAt": "2026-12-17T13:35:17.268Z",
         "method": "deterministic_rule",
         "actor": "verimark:deterministic",
         "state": "source_supports",
@@ -161,21 +213,21 @@
       "register": "factual_claim",
       "citationVerified": true,
       "anchor": {
-        "anchorId": "anc_0qpo9w5",
+        "anchorId": "anc_12fvajb",
         "filePath": "docs/TRACEABILITY-AND-TESTS.md",
-        "blockIndex": 22,
-        "lineStart": 35,
-        "lineEnd": 35,
-        "charStart": 3821,
-        "charEnd": 4031,
-        "prefix": "kflow.test.ts` |  ",
+        "blockIndex": 29,
+        "lineStart": 46,
+        "lineEnd": 46,
+        "charStart": 4940,
+        "charEnd": 5150,
+        "prefix": "ngine.test.ts` |  ",
         "exactQuote": "> 历史需求 `SPEC-01` ~ `SPEC-24` 继续完整保留于 [archive/SPEC-v0.1.md](archive/SPEC-v0.1.md)、[archive/SPEC-v0.2.md](archive/SPEC-v0.2.md) 与 [archive/SPEC-v0.3.md](archive/SPEC-v0.3.md)，并由 `verimark self-check` 自动回归核验向后兼容。",
-        "suffix": "  ---  ## 三、V0.5 明",
+        "suffix": "  ---  ## 四、V0.5 明",
         "w3cSelector": {
           "type": "TextQuoteSelector",
           "exact": "> 历史需求 `SPEC-01` ~ `SPEC-24` 继续完整保留于 [archive/SPEC-v0.1.md](archive/SPEC-v0.1.md)、[archive/SPEC-v0.2.md](archive/SPEC-v0.2.md) 与 [archive/SPEC-v0.3.md](archive/SPEC-v0.3.md)，并由 `verimark self-check` 自动回归核验向后兼容。",
-          "prefix": "kflow.test.ts` |  ",
-          "suffix": "  ---  ## 三、V0.5 明"
+          "prefix": "ngine.test.ts` |  ",
+          "suffix": "  ---  ## 四、V0.5 明"
         }
       },
       "explanation": "该陈述已附带明确本地/原典引用标记（[archive/SPEC-v0.1.md](archive/SPEC-v0.1.md)、[archive/SPEC-v0.2.md](archive/SPEC-v0.2.md)），支持直接回溯核验。",
@@ -184,24 +236,24 @@
           "label": "[archive/SPEC-v0.1.md](archive/SPEC-v0.1.md)",
           "kind": "inline_citation",
           "target": "[archive/SPEC-v0.1.md](archive/SPEC-v0.1.md)",
-          "line": 35
+          "line": 46
         },
         {
           "label": "[archive/SPEC-v0.2.md](archive/SPEC-v0.2.md)",
           "kind": "inline_citation",
           "target": "[archive/SPEC-v0.2.md](archive/SPEC-v0.2.md)",
-          "line": 35
+          "line": 46
         },
         {
           "label": "[archive/SPEC-v0.3.md](archive/SPEC-v0.3.md)",
           "kind": "inline_citation",
           "target": "[archive/SPEC-v0.3.md](archive/SPEC-v0.3.md)",
-          "line": 35
+          "line": 46
         }
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_06c2nrr",
@@ -216,7 +268,7 @@
       "sourceTier": "S0_primary",
       "sourceState": "source_supports",
       "verificationRecord": {
-        "checkedAt": "2026-12-17T13:16:57.897Z",
+        "checkedAt": "2026-12-17T13:35:17.268Z",
         "method": "deterministic_rule",
         "actor": "verimark:deterministic",
         "state": "source_supports",
@@ -253,7 +305,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_0xekbow",
@@ -268,7 +320,7 @@
       "sourceTier": "S0_primary",
       "sourceState": "source_supports",
       "verificationRecord": {
-        "checkedAt": "2026-12-17T13:16:57.897Z",
+        "checkedAt": "2026-12-17T13:35:17.268Z",
         "method": "deterministic_rule",
         "actor": "verimark:deterministic",
         "state": "source_supports",
@@ -305,7 +357,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_1j7i2dk",
@@ -320,7 +372,7 @@
       "sourceTier": "S0_primary",
       "sourceState": "source_supports",
       "verificationRecord": {
-        "checkedAt": "2026-12-17T13:16:57.897Z",
+        "checkedAt": "2026-12-17T13:35:17.268Z",
         "method": "deterministic_rule",
         "actor": "verimark:deterministic",
         "state": "source_supports",
@@ -357,7 +409,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_0ar4cu5",
@@ -372,7 +424,7 @@
       "sourceTier": "S0_primary",
       "sourceState": "source_supports",
       "verificationRecord": {
-        "checkedAt": "2026-12-17T13:16:57.897Z",
+        "checkedAt": "2026-12-17T13:35:17.268Z",
         "method": "deterministic_rule",
         "actor": "verimark:deterministic",
         "state": "source_supports",
@@ -409,7 +461,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_0okenv5",
@@ -424,7 +476,7 @@
       "sourceTier": "S0_primary",
       "sourceState": "source_supports",
       "verificationRecord": {
-        "checkedAt": "2026-12-17T13:16:57.897Z",
+        "checkedAt": "2026-12-17T13:35:17.268Z",
         "method": "deterministic_rule",
         "actor": "verimark:deterministic",
         "state": "source_supports",
@@ -461,7 +513,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_0t8nc8z",
@@ -476,7 +528,7 @@
       "sourceTier": "S0_primary",
       "sourceState": "source_supports",
       "verificationRecord": {
-        "checkedAt": "2026-12-17T13:16:57.897Z",
+        "checkedAt": "2026-12-17T13:35:17.268Z",
         "method": "deterministic_rule",
         "actor": "verimark:deterministic",
         "state": "source_supports",
@@ -525,7 +577,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_0s8wv6f",
@@ -540,7 +592,7 @@
       "sourceTier": "S0_primary",
       "sourceState": "source_supports",
       "verificationRecord": {
-        "checkedAt": "2026-12-17T13:16:57.897Z",
+        "checkedAt": "2026-12-17T13:35:17.268Z",
         "method": "deterministic_rule",
         "actor": "verimark:deterministic",
         "state": "source_supports",
@@ -577,10 +629,10 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
-      "id": "ann_0kup169",
+      "id": "ann_1yjoh0h",
       "ruleId": "rule:verified-citations",
       "title": "已绑定本地/原典出处（可回溯）",
       "marginNote": "✅ 已绑定本地/原典出处，可直接回溯",
@@ -592,7 +644,7 @@
       "sourceTier": "S0_primary",
       "sourceState": "source_supports",
       "verificationRecord": {
-        "checkedAt": "2026-12-17T13:16:57.897Z",
+        "checkedAt": "2026-12-17T13:35:17.268Z",
         "method": "deterministic_rule",
         "actor": "verimark:deterministic",
         "state": "source_supports",
@@ -601,13 +653,129 @@
       "register": "factual_claim",
       "citationVerified": true,
       "anchor": {
-        "anchorId": "anc_18pazdk",
+        "anchorId": "anc_0isskmp",
         "filePath": "README.md",
-        "blockIndex": 100,
-        "lineStart": 160,
-        "lineEnd": 160,
-        "charStart": 6714,
-        "charEnd": 7219,
+        "blockIndex": 57,
+        "lineStart": 98,
+        "lineEnd": 98,
+        "charStart": 4484,
+        "charEnd": 4541,
+        "prefix": "Decision Engine）  ",
+        "exactQuote": "VeriMark 严禁将任何 API Key 写入账本或仓库，不配置任何密钥即可完整使用离线核验与免费公开库查证。",
+        "suffix": "如需进一步开启可选概率分流（零输出 ",
+        "w3cSelector": {
+          "type": "TextQuoteSelector",
+          "exact": "VeriMark 严禁将任何 API Key 写入账本或仓库，不配置任何密钥即可完整使用离线核验与免费公开库查证。",
+          "prefix": "Decision Engine）  ",
+          "suffix": "如需进一步开启可选概率分流（零输出 "
+        }
+      },
+      "explanation": "该陈述已附带明确本地/原典引用标记（[docs/DECISION-ENGINE.md](docs/DECISION-ENGINE.md)、详见），支持直接回溯核验。",
+      "evidenceRefs": [
+        {
+          "label": "[docs/DECISION-ENGINE.md](docs/DECISION-ENGINE.md)",
+          "kind": "inline_citation",
+          "target": "[docs/DECISION-ENGINE.md](docs/DECISION-ENGINE.md)",
+          "line": 98
+        },
+        {
+          "label": "详见",
+          "kind": "inline_citation",
+          "target": "详见",
+          "line": 98
+        }
+      ],
+      "suggestedQueries": [],
+      "rewriteOptions": [],
+      "createdAt": "2026-12-17T13:35:17.268Z"
+    },
+    {
+      "id": "ann_06lkg9o",
+      "ruleId": "rule:verified-citations",
+      "title": "已绑定本地/原典出处（可回溯）",
+      "marginNote": "✅ 已绑定本地/原典出处，可直接回溯",
+      "status": "verified",
+      "severity": "info",
+      "category": "citation",
+      "origin": "deterministic",
+      "verificationLayer": "L1_deterministic",
+      "sourceTier": "S0_primary",
+      "sourceState": "source_supports",
+      "verificationRecord": {
+        "checkedAt": "2026-12-17T13:35:17.268Z",
+        "method": "deterministic_rule",
+        "actor": "verimark:deterministic",
+        "state": "source_supports",
+        "note": "本地文件或权威原典闭环匹配"
+      },
+      "register": "factual_claim",
+      "citationVerified": true,
+      "anchor": {
+        "anchorId": "anc_157axss",
+        "filePath": "README.md",
+        "blockIndex": 57,
+        "lineStart": 98,
+        "lineEnd": 98,
+        "charStart": 4541,
+        "charEnd": 4671,
+        "prefix": "可完整使用离线核验与免费公开库查证。",
+        "exactQuote": "如需进一步开启可选概率分流（零输出 Token 筛选高风险断言，确定性红线与证据缺口仍由本地代码兜底，架构详见 [docs/DECISION-ENGINE.md](docs/DECISION-ENGINE.md)）或大模型深度语义复核，可通过环境变量临时传入：",
+        "suffix": "  ```bash # 可选概率分流",
+        "w3cSelector": {
+          "type": "TextQuoteSelector",
+          "exact": "如需进一步开启可选概率分流（零输出 Token 筛选高风险断言，确定性红线与证据缺口仍由本地代码兜底，架构详见 [docs/DECISION-ENGINE.md](docs/DECISION-ENGINE.md)）或大模型深度语义复核，可通过环境变量临时传入：",
+          "prefix": "可完整使用离线核验与免费公开库查证。",
+          "suffix": "  ```bash # 可选概率分流"
+        }
+      },
+      "explanation": "该陈述已附带明确本地/原典引用标记（[docs/DECISION-ENGINE.md](docs/DECISION-ENGINE.md)、详见），支持直接回溯核验。",
+      "evidenceRefs": [
+        {
+          "label": "[docs/DECISION-ENGINE.md](docs/DECISION-ENGINE.md)",
+          "kind": "inline_citation",
+          "target": "[docs/DECISION-ENGINE.md](docs/DECISION-ENGINE.md)",
+          "line": 98
+        },
+        {
+          "label": "详见",
+          "kind": "inline_citation",
+          "target": "详见",
+          "line": 98
+        }
+      ],
+      "suggestedQueries": [],
+      "rewriteOptions": [],
+      "createdAt": "2026-12-17T13:35:17.268Z"
+    },
+    {
+      "id": "ann_19xjd3f",
+      "ruleId": "rule:verified-citations",
+      "title": "已绑定本地/原典出处（可回溯）",
+      "marginNote": "✅ 已绑定本地/原典出处，可直接回溯",
+      "status": "verified",
+      "severity": "info",
+      "category": "citation",
+      "origin": "deterministic",
+      "verificationLayer": "L1_deterministic",
+      "sourceTier": "S0_primary",
+      "sourceState": "source_supports",
+      "verificationRecord": {
+        "checkedAt": "2026-12-17T13:35:17.268Z",
+        "method": "deterministic_rule",
+        "actor": "verimark:deterministic",
+        "state": "source_supports",
+        "note": "本地文件或权威原典闭环匹配"
+      },
+      "register": "factual_claim",
+      "citationVerified": true,
+      "anchor": {
+        "anchorId": "anc_0s0sn4q",
+        "filePath": "README.md",
+        "blockIndex": 105,
+        "lineStart": 166,
+        "lineEnd": 166,
+        "charStart": 7201,
+        "charEnd": 7706,
         "prefix": "交付自检（Dogfooding）  ",
         "exactQuote": "根目录 [.verimark/](.verimark/) 由 `verimark self-check` 实时运行生成，以 [docs/TRACEABILITY-AND-TESTS.md](docs/TRACEABILITY-AND-TESTS.md)、[docs/EVIDENCE-AND-RULES.md](docs/EVIDENCE-AND-RULES.md) 及历史归档 [docs/archive/SPEC-v0.1.md](docs/archive/SPEC-v0.1.md)、[docs/archive/SPEC-v0.2.md](docs/archive/SPEC-v0.2.md)、[docs/archive/SPEC-v0.3.md](docs/archive/SPEC-v0.3.md) 为基准，反向核验 README 命令与代码实现映射（注：`self-check` 仅检验仓库内部一致性，不替代后续 V0.5 真实世界盲测；公开已知限制见 [docs/CHANGELOG-AND-LIMITATIONS.md](docs/CHANGELOG-AND-LIMITATIONS.md)）：",
         "suffix": "  - [.verimark/aud",
@@ -624,45 +792,45 @@
           "label": "[docs/TRACEABILITY-AND-TESTS.md](docs/TRACEABILITY-AND-TESTS.md)",
           "kind": "inline_citation",
           "target": "[docs/TRACEABILITY-AND-TESTS.md](docs/TRACEABILITY-AND-TESTS.md)",
-          "line": 160
+          "line": 166
         },
         {
           "label": "[docs/EVIDENCE-AND-RULES.md](docs/EVIDENCE-AND-RULES.md)",
           "kind": "inline_citation",
           "target": "[docs/EVIDENCE-AND-RULES.md](docs/EVIDENCE-AND-RULES.md)",
-          "line": 160
+          "line": 166
         },
         {
           "label": "[docs/archive/SPEC-v0.1.md](docs/archive/SPEC-v0.1.md)",
           "kind": "inline_citation",
           "target": "[docs/archive/SPEC-v0.1.md](docs/archive/SPEC-v0.1.md)",
-          "line": 160
+          "line": 166
         },
         {
           "label": "[docs/archive/SPEC-v0.2.md](docs/archive/SPEC-v0.2.md)",
           "kind": "inline_citation",
           "target": "[docs/archive/SPEC-v0.2.md](docs/archive/SPEC-v0.2.md)",
-          "line": 160
+          "line": 166
         },
         {
           "label": "[docs/archive/SPEC-v0.3.md](docs/archive/SPEC-v0.3.md)",
           "kind": "inline_citation",
           "target": "[docs/archive/SPEC-v0.3.md](docs/archive/SPEC-v0.3.md)",
-          "line": 160
+          "line": 166
         },
         {
           "label": "[docs/CHANGELOG-AND-LIMITATIONS.md](docs/CHANGELOG-AND-LIMITATIONS.md)",
           "kind": "inline_citation",
           "target": "[docs/CHANGELOG-AND-LIMITATIONS.md](docs/CHANGELOG-AND-LIMITATIONS.md)",
-          "line": 160
+          "line": 166
         }
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
-      "id": "ann_0q2hg8o",
+      "id": "ann_1td6p2e",
       "ruleId": "rule:verified-citations",
       "title": "已绑定本地/原典出处（可回溯）",
       "marginNote": "✅ 已绑定本地/原典出处，可直接回溯",
@@ -674,7 +842,7 @@
       "sourceTier": "S0_primary",
       "sourceState": "source_supports",
       "verificationRecord": {
-        "checkedAt": "2026-12-17T13:16:57.897Z",
+        "checkedAt": "2026-12-17T13:35:17.268Z",
         "method": "deterministic_rule",
         "actor": "verimark:deterministic",
         "state": "source_supports",
@@ -683,13 +851,13 @@
       "register": "factual_claim",
       "citationVerified": true,
       "anchor": {
-        "anchorId": "anc_1fc0lzk",
+        "anchorId": "anc_05ca6ke",
         "filePath": "README.md",
-        "blockIndex": 101,
-        "lineStart": 162,
-        "lineEnd": 162,
-        "charStart": 7221,
-        "charEnd": 7277,
+        "blockIndex": 106,
+        "lineStart": 168,
+        "lineEnd": 168,
+        "charStart": 7708,
+        "charEnd": 7764,
         "prefix": "IMITATIONS.md)）：  ",
         "exactQuote": "- [.verimark/audit-report.md](.verimark/audit-report.md)",
         "suffix": " - [.verimark/effe",
@@ -706,15 +874,15 @@
           "label": "[.verimark/audit-report.md](.verimark/audit-report.md)",
           "kind": "inline_citation",
           "target": "[.verimark/audit-report.md](.verimark/audit-report.md)",
-          "line": 162
+          "line": 168
         }
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
-      "id": "ann_02t9ppb",
+      "id": "ann_1s1och9",
       "ruleId": "rule:verified-citations",
       "title": "已绑定本地/原典出处（可回溯）",
       "marginNote": "✅ 已绑定本地/原典出处，可直接回溯",
@@ -726,7 +894,7 @@
       "sourceTier": "S0_primary",
       "sourceState": "source_supports",
       "verificationRecord": {
-        "checkedAt": "2026-12-17T13:16:57.897Z",
+        "checkedAt": "2026-12-17T13:35:17.268Z",
         "method": "deterministic_rule",
         "actor": "verimark:deterministic",
         "state": "source_supports",
@@ -735,13 +903,13 @@
       "register": "factual_claim",
       "citationVerified": true,
       "anchor": {
-        "anchorId": "anc_0fz2814",
+        "anchorId": "anc_07wddoy",
         "filePath": "README.md",
-        "blockIndex": 102,
-        "lineStart": 163,
-        "lineEnd": 163,
-        "charStart": 7278,
-        "charEnd": 7348,
+        "blockIndex": 107,
+        "lineStart": 169,
+        "lineEnd": 169,
+        "charStart": 7765,
+        "charEnd": 7835,
         "prefix": "/audit-report.md) ",
         "exactQuote": "- [.verimark/effective-overrides.md](.verimark/effective-overrides.md)",
         "suffix": " - [.verimark/huma",
@@ -758,15 +926,15 @@
           "label": "[.verimark/effective-overrides.md](.verimark/effective-overrides.md)",
           "kind": "inline_citation",
           "target": "[.verimark/effective-overrides.md](.verimark/effective-overrides.md)",
-          "line": 163
+          "line": 169
         }
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
-      "id": "ann_0xcw33z",
+      "id": "ann_1hplnf4",
       "ruleId": "rule:verified-citations",
       "title": "已绑定本地/原典出处（可回溯）",
       "marginNote": "✅ 已绑定本地/原典出处，可直接回溯",
@@ -778,7 +946,7 @@
       "sourceTier": "S0_primary",
       "sourceState": "source_supports",
       "verificationRecord": {
-        "checkedAt": "2026-12-17T13:16:57.897Z",
+        "checkedAt": "2026-12-17T13:35:17.268Z",
         "method": "deterministic_rule",
         "actor": "verimark:deterministic",
         "state": "source_supports",
@@ -787,13 +955,13 @@
       "register": "factual_claim",
       "citationVerified": true,
       "anchor": {
-        "anchorId": "anc_1fzg5fi",
+        "anchorId": "anc_0cgi8bt",
         "filePath": "README.md",
-        "blockIndex": 103,
-        "lineStart": 164,
-        "lineEnd": 164,
-        "charStart": 7349,
-        "charEnd": 7407,
+        "blockIndex": 108,
+        "lineStart": 170,
+        "lineEnd": 170,
+        "charStart": 7836,
+        "charEnd": 7894,
         "prefix": "ive-overrides.md) ",
         "exactQuote": "- [.verimark/human-signoff.md](.verimark/human-signoff.md)",
         "suffix": " - [.verimark/repo",
@@ -810,12 +978,12 @@
           "label": "[.verimark/human-signoff.md](.verimark/human-signoff.md)",
           "kind": "inline_citation",
           "target": "[.verimark/human-signoff.md](.verimark/human-signoff.md)",
-          "line": 164
+          "line": 170
         }
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_1pbdp7l",
@@ -886,7 +1054,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_0bfm3t1",
@@ -952,7 +1120,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_1qts7hp",
@@ -1013,7 +1181,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_1abvvx5",
@@ -1064,7 +1232,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_1ahkj6p",
@@ -1130,7 +1298,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_04x16im",
@@ -1206,7 +1374,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_1arom6u",
@@ -1252,7 +1420,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_18rbknf",
@@ -1313,7 +1481,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_1c97deu",
@@ -1369,7 +1537,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_0s8p92m",
@@ -1425,7 +1593,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_1ppdada",
@@ -1481,7 +1649,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_0nffmhi",
@@ -1504,12 +1672,12 @@
         "charEnd": 3819,
         "prefix": "rkflow.test.ts` | ",
         "exactQuote": "| `V04-B05` | 中学生可读默认中文界面（Web Studio + Chrome MV3 扩展同步）、四问题证据卡、仅附出处待核验分段展示与可折叠「查看技术核验明细」 | P1 | 已实现并测试 | `packages/web/src/app.ts`, `packages/web/src/styles.css`, `packages/extension/src/content.ts`, `packages/extension/popup.html`, `tests/stage-b-workflow.test.ts` |",
-        "suffix": "  > 历史需求 `SPEC-01`",
+        "suffix": "  ---  ## 三、V0.4 阶",
         "w3cSelector": {
           "type": "TextQuoteSelector",
           "exact": "| `V04-B05` | 中学生可读默认中文界面（Web Studio + Chrome MV3 扩展同步）、四问题证据卡、仅附出处待核验分段展示与可折叠「查看技术核验明细」 | P1 | 已实现并测试 | `packages/web/src/app.ts`, `packages/web/src/styles.css`, `packages/extension/src/content.ts`, `packages/extension/popup.html`, `tests/stage-b-workflow.test.ts` |",
           "prefix": "rkflow.test.ts` | ",
-          "suffix": "  > 历史需求 `SPEC-01`"
+          "suffix": "  ---  ## 三、V0.4 阶"
         }
       },
       "explanation": "V04-B05 对应的全部实现载体均已在当前仓库中定位核验。",
@@ -1542,7 +1710,226 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
+    },
+    {
+      "id": "ann_1qdvjmw",
+      "ruleId": "rule:claim-vs-code-check",
+      "title": "规格已映射实证（V04-C01）",
+      "marginNote": "✅ V04-C01 代码实现已定位实证",
+      "status": "verified",
+      "severity": "info",
+      "category": "delivery",
+      "origin": "deterministic",
+      "verificationLayer": "L1_deterministic",
+      "citationVerified": true,
+      "anchor": {
+        "anchorId": "anc_0wvx1fw",
+        "filePath": "docs/TRACEABILITY-AND-TESTS.md",
+        "blockIndex": 0,
+        "lineStart": 41,
+        "lineEnd": 41,
+        "charStart": 3924,
+        "charEnd": 4186,
+        "prefix": "|---|---|---|---| ",
+        "exactQuote": "| `V04-C01` | 横向纯代码确定性决策核：风险 × 置信度 × 证据充分性三轴矩阵、确定性红线绝对支配、OOD `other` 防误放行与全 `[0, 1]` 严格 Schema 校验 | P1 | 已实现并测试 | `packages/core/src/decision-engine.ts`, `packages/core/src/types.ts`, `packages/core/src/deterministic-engine.ts`, `tests/decision-engine.test.ts` |",
+        "suffix": " | `V04-C02` | 可插拔",
+        "w3cSelector": {
+          "type": "TextQuoteSelector",
+          "exact": "| `V04-C01` | 横向纯代码确定性决策核：风险 × 置信度 × 证据充分性三轴矩阵、确定性红线绝对支配、OOD `other` 防误放行与全 `[0, 1]` 严格 Schema 校验 | P1 | 已实现并测试 | `packages/core/src/decision-engine.ts`, `packages/core/src/types.ts`, `packages/core/src/deterministic-engine.ts`, `tests/decision-engine.test.ts` |",
+          "prefix": "|---|---|---|---| ",
+          "suffix": " | `V04-C02` | 可插拔"
+        }
+      },
+      "explanation": "V04-C01 对应的全部实现载体均已在当前仓库中定位核验。",
+      "evidenceRefs": [
+        {
+          "label": "packages/core/src/decision-engine.ts",
+          "kind": "baseline_doc",
+          "target": "packages/core/src/decision-engine.ts"
+        },
+        {
+          "label": "packages/core/src/types.ts",
+          "kind": "baseline_doc",
+          "target": "packages/core/src/types.ts"
+        },
+        {
+          "label": "packages/core/src/deterministic-engine.ts",
+          "kind": "baseline_doc",
+          "target": "packages/core/src/deterministic-engine.ts"
+        },
+        {
+          "label": "tests/decision-engine.test.ts",
+          "kind": "baseline_doc",
+          "target": "tests/decision-engine.test.ts"
+        }
+      ],
+      "suggestedQueries": [],
+      "rewriteOptions": [],
+      "createdAt": "2026-12-17T13:35:17.268Z"
+    },
+    {
+      "id": "ann_0cuc4as",
+      "ruleId": "rule:claim-vs-code-check",
+      "title": "规格已映射实证（V04-C02）",
+      "marginNote": "✅ V04-C02 代码实现已定位实证",
+      "status": "verified",
+      "severity": "info",
+      "category": "delivery",
+      "origin": "deterministic",
+      "verificationLayer": "L1_deterministic",
+      "citationVerified": true,
+      "anchor": {
+        "anchorId": "anc_0gtjsl4",
+        "filePath": "docs/TRACEABILITY-AND-TESTS.md",
+        "blockIndex": 0,
+        "lineStart": 42,
+        "lineEnd": 42,
+        "charStart": 4187,
+        "charEnd": 4532,
+        "prefix": "engine.test.ts` | ",
+        "exactQuote": "| `V04-C02` | 可插拔 `gemini-decision-2` REST 适配器（`/v1beta/decisions`、`x-goog-api-key`、零输出 Token、分批重试与 429 退避、防 SSRF 与脱敏）及智能 PDF `PAGE_TEXT` / `PAGE_IMAGE` Token 策略 | P1 | 已实现并测试 | `packages/core/src/gemini-decision-adapter.ts`, `packages/cli/src/index.ts`, `packages/cli/src/server.ts`, `packages/web/src/app.ts`, `tests/decision-engine.test.ts` |",
+        "suffix": " | `V04-C03` | 概率校",
+        "w3cSelector": {
+          "type": "TextQuoteSelector",
+          "exact": "| `V04-C02` | 可插拔 `gemini-decision-2` REST 适配器（`/v1beta/decisions`、`x-goog-api-key`、零输出 Token、分批重试与 429 退避、防 SSRF 与脱敏）及智能 PDF `PAGE_TEXT` / `PAGE_IMAGE` Token 策略 | P1 | 已实现并测试 | `packages/core/src/gemini-decision-adapter.ts`, `packages/cli/src/index.ts`, `packages/cli/src/server.ts`, `packages/web/src/app.ts`, `tests/decision-engine.test.ts` |",
+          "prefix": "engine.test.ts` | ",
+          "suffix": " | `V04-C03` | 概率校"
+        }
+      },
+      "explanation": "V04-C02 对应的全部实现载体均已在当前仓库中定位核验。",
+      "evidenceRefs": [
+        {
+          "label": "packages/core/src/gemini-decision-adapter.ts",
+          "kind": "baseline_doc",
+          "target": "packages/core/src/gemini-decision-adapter.ts"
+        },
+        {
+          "label": "packages/cli/src/index.ts",
+          "kind": "baseline_doc",
+          "target": "packages/cli/src/index.ts"
+        },
+        {
+          "label": "packages/cli/src/server.ts",
+          "kind": "baseline_doc",
+          "target": "packages/cli/src/server.ts"
+        },
+        {
+          "label": "packages/web/src/app.ts",
+          "kind": "baseline_doc",
+          "target": "packages/web/src/app.ts"
+        },
+        {
+          "label": "tests/decision-engine.test.ts",
+          "kind": "baseline_doc",
+          "target": "tests/decision-engine.test.ts"
+        }
+      ],
+      "suggestedQueries": [],
+      "rewriteOptions": [],
+      "createdAt": "2026-12-17T13:35:17.268Z"
+    },
+    {
+      "id": "ann_1bhzm8s",
+      "ruleId": "rule:claim-vs-code-check",
+      "title": "规格已映射实证（V04-C03）",
+      "marginNote": "✅ V04-C03 代码实现已定位实证",
+      "status": "verified",
+      "severity": "info",
+      "category": "delivery",
+      "origin": "deterministic",
+      "verificationLayer": "L1_deterministic",
+      "citationVerified": true,
+      "anchor": {
+        "anchorId": "anc_079tiq5",
+        "filePath": "docs/TRACEABILITY-AND-TESTS.md",
+        "blockIndex": 0,
+        "lineStart": 43,
+        "lineEnd": 43,
+        "charStart": 4533,
+        "charEnd": 4758,
+        "prefix": "engine.test.ts` | ",
+        "exactQuote": "| `V04-C03` | 概率校准与选择性风险评估工具链（Brier Score、Log Loss、ECE、Reliability Diagram 分桶、Selective Risk/Coverage 曲线与模型迁移对比） | P1 | 已实现并测试 | `packages/core/src/calibration.ts`, `docs/DECISION-ENGINE.md`, `tests/decision-engine.test.ts` |",
+        "suffix": " | `V04-C04` | 按需 ",
+        "w3cSelector": {
+          "type": "TextQuoteSelector",
+          "exact": "| `V04-C03` | 概率校准与选择性风险评估工具链（Brier Score、Log Loss、ECE、Reliability Diagram 分桶、Selective Risk/Coverage 曲线与模型迁移对比） | P1 | 已实现并测试 | `packages/core/src/calibration.ts`, `docs/DECISION-ENGINE.md`, `tests/decision-engine.test.ts` |",
+          "prefix": "engine.test.ts` | ",
+          "suffix": " | `V04-C04` | 按需 "
+        }
+      },
+      "explanation": "V04-C03 对应的全部实现载体均已在当前仓库中定位核验。",
+      "evidenceRefs": [
+        {
+          "label": "packages/core/src/calibration.ts",
+          "kind": "baseline_doc",
+          "target": "packages/core/src/calibration.ts"
+        },
+        {
+          "label": "docs/DECISION-ENGINE.md",
+          "kind": "baseline_doc",
+          "target": "docs/DECISION-ENGINE.md"
+        },
+        {
+          "label": "tests/decision-engine.test.ts",
+          "kind": "baseline_doc",
+          "target": "tests/decision-engine.test.ts"
+        }
+      ],
+      "suggestedQueries": [],
+      "rewriteOptions": [],
+      "createdAt": "2026-12-17T13:35:17.268Z"
+    },
+    {
+      "id": "ann_0k4jri8",
+      "ruleId": "rule:claim-vs-code-check",
+      "title": "规格已映射实证（V04-C04）",
+      "marginNote": "✅ V04-C04 代码实现已定位实证",
+      "status": "verified",
+      "severity": "info",
+      "category": "delivery",
+      "origin": "deterministic",
+      "verificationLayer": "L1_deterministic",
+      "citationVerified": true,
+      "anchor": {
+        "anchorId": "anc_07rzaof",
+        "filePath": "docs/TRACEABILITY-AND-TESTS.md",
+        "blockIndex": 0,
+        "lineStart": 44,
+        "lineEnd": 44,
+        "charStart": 4759,
+        "charEnd": 4938,
+        "prefix": "engine.test.ts` | ",
+        "exactQuote": "| `V04-C04` | 按需 L4 智能升级路由（仅对高风险/低置信升级断言聚焦送审，零升级断言时跳过高成本深度生成调用） | P1 | 已实现并测试 | `packages/core/src/byok-client.ts`, `packages/cli/src/server.ts`, `tests/decision-engine.test.ts` |",
+        "suffix": "  > 历史需求 `SPEC-01`",
+        "w3cSelector": {
+          "type": "TextQuoteSelector",
+          "exact": "| `V04-C04` | 按需 L4 智能升级路由（仅对高风险/低置信升级断言聚焦送审，零升级断言时跳过高成本深度生成调用） | P1 | 已实现并测试 | `packages/core/src/byok-client.ts`, `packages/cli/src/server.ts`, `tests/decision-engine.test.ts` |",
+          "prefix": "engine.test.ts` | ",
+          "suffix": "  > 历史需求 `SPEC-01`"
+        }
+      },
+      "explanation": "V04-C04 对应的全部实现载体均已在当前仓库中定位核验。",
+      "evidenceRefs": [
+        {
+          "label": "packages/core/src/byok-client.ts",
+          "kind": "baseline_doc",
+          "target": "packages/core/src/byok-client.ts"
+        },
+        {
+          "label": "packages/cli/src/server.ts",
+          "kind": "baseline_doc",
+          "target": "packages/cli/src/server.ts"
+        },
+        {
+          "label": "tests/decision-engine.test.ts",
+          "kind": "baseline_doc",
+          "target": "tests/decision-engine.test.ts"
+        }
+      ],
+      "suggestedQueries": [],
+      "rewriteOptions": [],
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_1clmdyt",
@@ -1583,7 +1970,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_0vdpntq",
@@ -1629,7 +2016,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_1rxqxru",
@@ -1670,7 +2057,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_1ya3quu",
@@ -1711,7 +2098,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_1n40v2i",
@@ -1757,7 +2144,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_0qogpce",
@@ -1803,7 +2190,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_1ls3fc2",
@@ -1849,7 +2236,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_0zvy30m",
@@ -1890,7 +2277,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_0ccjnua",
@@ -1931,7 +2318,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_0f9yu6z",
@@ -1972,7 +2359,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_05svap7",
@@ -2013,7 +2400,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_0dqgxww",
@@ -2059,7 +2446,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_0e4lyo1",
@@ -2100,7 +2487,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_1lhae8c",
@@ -2141,7 +2528,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_1jg6pqk",
@@ -2192,7 +2579,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_0gtc0t0",
@@ -2233,7 +2620,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_0t2efqc",
@@ -2279,7 +2666,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_1wiawz0",
@@ -2325,7 +2712,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_0m2296k",
@@ -2371,7 +2758,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_0r7yo1o",
@@ -2412,7 +2799,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_1i6g359",
@@ -2458,7 +2845,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_07gzt1n",
@@ -2499,7 +2886,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_1flvtwx",
@@ -2545,7 +2932,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     },
     {
       "id": "ann_1bb6a83",
@@ -2596,7 +2983,7 @@
       ],
       "suggestedQueries": [],
       "rewriteOptions": [],
-      "createdAt": "2026-12-17T13:16:57.897Z"
+      "createdAt": "2026-12-17T13:35:17.268Z"
     }
   ],
   "imageForensics": [],

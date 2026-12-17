@@ -93,18 +93,23 @@ node packages/cli/dist/index.js patch add --dir /tmp/demo-full --type risk --sum
 node packages/cli/dist/index.js self-check
 ```
 
-### 3. 可选自带大模型（BYOK）语义增强
+### 3. 可选自带大模型（BYOK）与概率分流决策引擎（Decision Engine）
 
-VeriMark 严禁将任何 API Key 写入账本或仓库。如需调用大模型执行深层语义复核，通过环境变量临时传入即可（支持 OpenAI 兼容 / Gemini / Anthropic / Ollama）：
+VeriMark 严禁将任何 API Key 写入账本或仓库，不配置任何密钥即可完整使用离线核验与免费公开库查证。如需进一步开启可选概率分流（零输出 Token 筛选高风险断言，确定性红线与证据缺口仍由本地代码兜底，架构详见 [docs/DECISION-ENGINE.md](docs/DECISION-ENGINE.md)）或大模型深度语义复核，可通过环境变量临时传入：
 
 ```bash
+# 可选概率分流（默认 gemini-decision-2，读 GEMINI_API_KEY；付费层级可加 --decision-paid）
+GEMINI_API_KEY=your_key_here \
+node packages/cli/dist/index.js inspect examples/sample-executive-deck/q4-exec-briefing.md --decision
+
+# 可选自带大模型（BYOK）深度语义交叉审查（支持 OpenAI 兼容 / Gemini / Anthropic / Ollama）
 VERIMARK_PROVIDER=openai-compatible \
 VERIMARK_MODEL=gpt-4o-mini \
 VERIMARK_API_KEY=your_key_here \
 node packages/cli/dist/index.js inspect examples/sample-executive-deck/q4-exec-briefing.md --byok
 ```
 
-所有模型输出均经过**原文子串锚点防幻觉校验**，在原稿中找不到定位的质疑会被自动丢弃。
+所有深度生成模型输出均经过**原文子串锚点防幻觉校验**，在原稿中找不到定位的质疑会被自动丢弃；概率分流输出受纯代码三轴决策核约束，绝不直接覆盖确定性红线。
 
 ### 4. Chrome Manifest V3 网页原地审校插件
 
@@ -132,13 +137,13 @@ node packages/cli/dist/index.js inspect examples/sample-executive-deck/q4-exec-b
 ```text
 verimark/
 ├── packages/
-│   ├── core/          # 纯 TS 内核（安全防护、六大任务组合、跨文档对照、单一裁决引擎、证据状态、DOCX/PDF 原生批注）
+│   ├── core/          # 纯 TS 内核（安全防护、六大任务组合、跨文档对照、决策引擎与校准、单一裁决、DOCX/PDF 批注）
 │   ├── cli/           # CLI 工具（inspect / studio / patch / self-check）、Node DNS 安全校验、PDF 解析与本地 Studio 服务
 │   ├── web/           # Master Proof-Sheet 审校工作台（单篇速审/项目审计、行动闭环清单、多文件对照与 SVG 可视化）
 │   └── extension/     # Chrome Manifest V3 网页原地审校浮层插件
 ├── profiles/          # 7 套与源码全量同步的快捷场景预设 JSON
 ├── examples/          # 开放演示样本（4 大单篇审阅场景 + AIGC 多文档项目审计样本）
-├── docs/              # 7 份精简高密度权威文档（索引见 docs/README.md）
+├── docs/              # 权威文档体系（索引见 docs/README.md）
 │   ├── README.md                    # 文档总目录与权威顺位
 │   ├── CHARTER-AND-PRD.md           # 产品总纲、单篇速审/项目审计边界与六大任务组合架构
 │   ├── EVIDENCE-AND-RULES.md        # 证据与来源核验状态标准、三态裁决定义与 C2PA 分级标准
@@ -146,10 +151,11 @@ verimark/
 │   ├── DESIGN-AND-VIZ.md            # Master Proof-Sheet 视觉规范、五套可视化与人话转译表
 │   ├── TRACEABILITY-AND-TESTS.md    # 需求→实现→测试追踪表与回归质量门禁
 │   ├── CHANGELOG-AND-LIMITATIONS.md # 版本变更记录、公开已知限制与 V0.5 盲测路线图
+│   ├── DECISION-ENGINE.md           # 可选概率分流、gemini-decision-2 适配器与概率校准架构附录
 │   └── archive/                     # 历史版本规格归档（SPEC-v0.1 ~ SPEC-v0.3）
 ├── action.yml         # 可复用 GitHub Action 自动外骨骼巡检
 ├── .github/workflows/ # CI 测试、自身交付自检与 PR 审校评论
-├── tests/             # Vitest 核心功能、安全对抗与工作流回归套件
+├── tests/             # Vitest 核心功能、安全对抗、工作流与决策引擎回归套件
 └── .verimark/         # 本工具对自己仓库跑出的自身交付自检外骨骼包
 ```
 

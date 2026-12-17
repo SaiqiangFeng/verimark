@@ -32,11 +32,22 @@
 | `V04-B04` | 多文件口径与基准差异对照视图（自动比对跨文件表格指标、资产编号与基准红线，支持点击跳转原文） | P1 | 已实现并测试 | `packages/core/src/comparison.ts`, `packages/core/src/deterministic-engine.ts`, `packages/web/src/app.ts`, `tests/stage-b-workflow.test.ts` |
 | `V04-B05` | 中学生可读默认中文界面（Web Studio + Chrome MV3 扩展同步）、四问题证据卡、仅附出处待核验分段展示与可折叠「查看技术核验明细」 | P1 | 已实现并测试 | `packages/web/src/app.ts`, `packages/web/src/styles.css`, `packages/extension/src/content.ts`, `packages/extension/popup.html`, `tests/stage-b-workflow.test.ts` |
 
+---
+
+## 三、V0.4 阶段 C（可选概率分流与确定性决策引擎）追踪表
+
+| 需求编号 | 需求目标 | 优先级 | 当前状态 | 预期实现与测试载体 |
+|---|---|---|---|---|
+| `V04-C01` | 横向纯代码确定性决策核：风险 × 置信度 × 证据充分性三轴矩阵、确定性红线绝对支配、OOD `other` 防误放行与全 `[0, 1]` 严格 Schema 校验 | P1 | 已实现并测试 | `packages/core/src/decision-engine.ts`, `packages/core/src/types.ts`, `packages/core/src/deterministic-engine.ts`, `tests/decision-engine.test.ts` |
+| `V04-C02` | 可插拔 `gemini-decision-2` REST 适配器（`/v1beta/decisions`、`x-goog-api-key`、零输出 Token、分批重试与 429 退避、防 SSRF 与脱敏）及智能 PDF `PAGE_TEXT` / `PAGE_IMAGE` Token 策略 | P1 | 已实现并测试 | `packages/core/src/gemini-decision-adapter.ts`, `packages/cli/src/index.ts`, `packages/cli/src/server.ts`, `packages/web/src/app.ts`, `tests/decision-engine.test.ts` |
+| `V04-C03` | 概率校准与选择性风险评估工具链（Brier Score、Log Loss、ECE、Reliability Diagram 分桶、Selective Risk/Coverage 曲线与模型迁移对比） | P1 | 已实现并测试 | `packages/core/src/calibration.ts`, `docs/DECISION-ENGINE.md`, `tests/decision-engine.test.ts` |
+| `V04-C04` | 按需 L4 智能升级路由（仅对高风险/低置信升级断言聚焦送审，零升级断言时跳过高成本深度生成调用） | P1 | 已实现并测试 | `packages/core/src/byok-client.ts`, `packages/cli/src/server.ts`, `tests/decision-engine.test.ts` |
+
 > 历史需求 `SPEC-01` ~ `SPEC-24` 继续完整保留于 [archive/SPEC-v0.1.md](archive/SPEC-v0.1.md)、[archive/SPEC-v0.2.md](archive/SPEC-v0.2.md) 与 [archive/SPEC-v0.3.md](archive/SPEC-v0.3.md)，并由 `verimark self-check` 自动回归核验向后兼容。
 
 ---
 
-## 三、V0.5 明确预留项（未实施，绝不提前宣称）
+## 四、V0.5 明确预留项（未实施，绝不提前宣称）
 
 | 规划编号 | 目标 | 阶段 | 当前状态 |
 |---|---|---|---|

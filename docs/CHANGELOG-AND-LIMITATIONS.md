@@ -8,7 +8,12 @@
 
 ## 一、版本变更记录（Changelog）
 
-### `v0.4.0`（2026-12-17 · 安全治理地基 + 六大任务组合 + 单篇速审/项目审计 + 中学生可读默认界面）
+### `v0.4.0`（2026-12-17 · 安全治理地基 + 六大任务组合 + 单篇速审/项目审计 + 中学生可读默认界面 + 可选概率分流决策引擎）
+- **阶段 C · 可选概率分流与确定性决策引擎（VeriMark Decision Engine）**：
+  - **纯代码横向决策核**：新增 [`packages/core/src/decision-engine.ts`](../packages/core/src/decision-engine.ts)，落地风险 × 置信度 × 证据充分性三轴决策矩阵，严格保证确定性红线绝对支配、证据缺口不可豁免、分布外 `other` 防误放行与全闭区间 `[0, 1]` 合法性校验。
+  - **可插拔 `gemini-decision-2` 适配器与 PDF Token 策略**：新增 [`packages/core/src/gemini-decision-adapter.ts`](../packages/core/src/gemini-decision-adapter.ts)，接入 `/v1beta/decisions`（`x-goog-api-key`、零输出 Token、分批重试与 429 退避、自动切换 PDF `PAGE_TEXT` 与 `PAGE_IMAGE + PAGE_TEXT`），并打通 CLI（`--decision` / `--decision-model` / `--decision-paid`）、服务端 `/api/decision-triage` 与 Web Studio 可选开关；详细架构见 [`docs/DECISION-ENGINE.md`](DECISION-ENGINE.md)。
+  - **按需 L4 智能路由**：升级 [`packages/core/src/byok-client.ts`](../packages/core/src/byok-client.ts)，仅将高风险/低置信升级断言聚焦送审深度模型，零升级断言时跳过高成本生成调用。
+  - **概率校准与选择性风险工具链**：新增 [`packages/core/src/calibration.ts`](../packages/core/src/calibration.ts)，支持 Brier Score、Log Loss、ECE、Reliability Diagram 分桶、Selective Risk/Coverage 曲线与跨模型版本重校准对比。
 - **阶段 B · 产品收敛、六大任务组合与人话界面升级**：
   - **六大审查任务自由组合**：新增 [`packages/core/src/tasks.ts`](../packages/core/src/tasks.ts)，拆出「核对事实 / 核对数据 / 核对来源 / 检查前后一致 / 发现潜在风险 / 检查交付完整」6 项正交任务（CLI 支持 `--tasks`，Studio 顶部支持一键增减）；既有 7 套 Profile 降级为快捷场景预设，保持既有接口向后兼容。
   - **单篇速审（`quick_review`）与项目审计（`project_audit`）清晰边界**：单篇速审完整可用不残缺；导入多份关联文件时给出温和无损升级提示条，一键切换「项目审计」开启多文件对照、基准红线回扫与终审签核。

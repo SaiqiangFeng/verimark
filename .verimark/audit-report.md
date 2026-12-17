@@ -1,7 +1,7 @@
 # VeriMark 真实性审查与交付报告
 
-- **报告编号**：`rep_00rgwv2`
-- **生成时间**：2026-12-17T13:16:57.897Z
+- **报告编号**：`rep_0ne04zz`
+- **生成时间**：2026-12-17T13:35:17.268Z
 - **审查模式**：`full` ｜ **适配模板**：软件与开源项目交付自检（`software-delivery` · 手动指定）
 - **整体三态裁决**：**`PASS`**
 - **体裁与豁免**：技术规格 / 工程文档体裁（严格事实核验）
@@ -13,7 +13,7 @@
 
 - **一句话结论**：当前已覆盖规则下整体逻辑平稳（含 0 处具身/自主思考锚点），如需核验外部链接真伪可一键开启 L2 联网验真。
 - **信源成色与回声室态势**：全文未检测到任何外部链接、DOI 或参考文献，事实主张处于“无源闭环”状态。（S0 一手 0 ｜ S1 专业二手 0 ｜ S2 具名专栏 0 ｜ S3 匿名转述 0 ｜ S4 失效/疑假 0）
-- **原子断言落地拆解（共 130 句）**：可核查断言 130 条（已核实 48 ｜ 已附出处待核验 0 ｜ 缺出处待核 0 ｜ 冲突高危 0）｜ 修辞/非事实豁免 0 句
+- **原子断言落地拆解（共 135 句）**：可核查断言 135 条（已核实 54 ｜ 已附出处待核验 1 ｜ 缺出处待核 0 ｜ 冲突高危 0）｜ 修辞/非事实豁免 0 句
 - **思考含金量信号对照**：自主/具身思考锚点 0 处 vs 高频模板套话信号 1 处（透明信号，非 AI 率定罪）
 
 ### 建议审阅追问清单
@@ -24,7 +24,7 @@
 
 | 标注分类 | 数量 | 含义说明 |
 |---|---:|---|
-| 已实证 / 已附出处 (`verified`) | 48 | 已绑定出处、L2 实查确认、基准映射或元数据实证 |
+| 已实证 / 已附出处 (`verified`) | 55 | 已绑定出处、L2 实查确认、基准映射或元数据实证 |
 | 缺出处待核 (`unverified`) | 0 | 硬事实断言缺少来源、缺基数或统计口径缺项 |
 | 冲突高危 (`conflict`) | 0 | 孤立/伪造引文、算术不平、违背基准红线或绝对化夸大 |
 | 推断与写作信号 (`inference`) | 0 | 心理臆断、模板套话聚集信号或结构缺项 |
@@ -32,8 +32,14 @@
 
 ## 三、逐条审查发现（带精确锚点定位）
 
+### [已实证 · INFO] 已附出处·待核验（外链/文献）
+- **位置**：`docs/TRACEABILITY-AND-TESTS.md` 第 41 行（锚点 `anc_0wvx1fw`）｜ **来源**：`deterministic`
+- **原文摘录**：> | `V04-C01` | 横向纯代码确定性决策核：风险 × 置信度 × 证据充分性三轴矩阵、确定性红线绝对支配、OOD `other` 防误放行与全 `[0, 1]` 严格 Schema 校验 | P1 | 已实现并测试 | `packages/core/src/decision-engine.ts`, `packages/core/src/types.ts`, `packages/core/src/deterministic-engine.ts`, `tests/decision-engine.test.ts` |
+- **判定依据**：该陈述已附带出处标记（[0, 1]），但离线模式下尚未核验目标链接或文献是否真实存在、以及内容是否支持原句；请勿将「已附出处」等同于「已证实」。
+- **关联证据**：[0, 1]
+
 ### [已实证 · INFO] 已绑定本地/原典出处（可回溯）
-- **位置**：`docs/TRACEABILITY-AND-TESTS.md` 第 35 行（锚点 `anc_0qpo9w5`）｜ **来源**：`deterministic`
+- **位置**：`docs/TRACEABILITY-AND-TESTS.md` 第 46 行（锚点 `anc_12fvajb`）｜ **来源**：`deterministic`
 - **原文摘录**：> > 历史需求 `SPEC-01` ~ `SPEC-24` 继续完整保留于 [archive/SPEC-v0.1.md](archive/SPEC-v0.1.md)、[archive/SPEC-v0.2.md](archive/SPEC-v0.2.md) 与 [archive/SPEC-v0.3.md](archive/SPEC-v0.3.md)，并由 `verimark self-check` 自动回归核验向后兼容。
 - **判定依据**：该陈述已附带明确本地/原典引用标记（[archive/SPEC-v0.1.md](archive/SPEC-v0.1.md)、[archive/SPEC-v0.2.md](archive/SPEC-v0.2.md)），支持直接回溯核验。
 - **关联证据**：[archive/SPEC-v0.1.md](archive/SPEC-v0.1.md)；[archive/SPEC-v0.2.md](archive/SPEC-v0.2.md)；[archive/SPEC-v0.3.md](archive/SPEC-v0.3.md)
@@ -81,25 +87,37 @@
 - **关联证据**：[q4-exec-briefing.md](examples/sample-executive-deck/q4-exec-briefing.md)
 
 ### [已实证 · INFO] 已绑定本地/原典出处（可回溯）
-- **位置**：`README.md` 第 160 行（锚点 `anc_18pazdk`）｜ **来源**：`deterministic`
+- **位置**：`README.md` 第 98 行（锚点 `anc_0isskmp`）｜ **来源**：`deterministic`
+- **原文摘录**：> VeriMark 严禁将任何 API Key 写入账本或仓库，不配置任何密钥即可完整使用离线核验与免费公开库查证。
+- **判定依据**：该陈述已附带明确本地/原典引用标记（[docs/DECISION-ENGINE.md](docs/DECISION-ENGINE.md)、详见），支持直接回溯核验。
+- **关联证据**：[docs/DECISION-ENGINE.md](docs/DECISION-ENGINE.md)；详见
+
+### [已实证 · INFO] 已绑定本地/原典出处（可回溯）
+- **位置**：`README.md` 第 98 行（锚点 `anc_157axss`）｜ **来源**：`deterministic`
+- **原文摘录**：> 如需进一步开启可选概率分流（零输出 Token 筛选高风险断言，确定性红线与证据缺口仍由本地代码兜底，架构详见 [docs/DECISION-ENGINE.md](docs/DECISION-ENGINE.md)）或大模型深度语义复核，可通过环境变量临时传入：
+- **判定依据**：该陈述已附带明确本地/原典引用标记（[docs/DECISION-ENGINE.md](docs/DECISION-ENGINE.md)、详见），支持直接回溯核验。
+- **关联证据**：[docs/DECISION-ENGINE.md](docs/DECISION-ENGINE.md)；详见
+
+### [已实证 · INFO] 已绑定本地/原典出处（可回溯）
+- **位置**：`README.md` 第 166 行（锚点 `anc_0s0sn4q`）｜ **来源**：`deterministic`
 - **原文摘录**：> 根目录 [.verimark/](.verimark/) 由 `verimark self-check` 实时运行生成，以 [docs/TRACEABILITY-AND-TESTS.md](docs/TRACEABILITY-AND-TESTS.md)、[docs/EVIDENCE-AND-RULES.md](docs/EVIDENCE-AND-RULES.md) 及历史归档 [docs/archive/SPEC-v0.1.md](docs/archive/SPEC-v0.1.md)、[docs/archive/SPEC-v0.2.md](docs/archive/SPEC-v0.2.md)、[docs/archive/SPEC-v0.3.md](docs/archive/SPEC-v0.3.md) 为基准，反向核验 README 命令与代码实现映射（注：`self-check` 仅检验仓库内部一致性，不替代后续 V0.5 真实世界盲测；公开已知限制见 [docs/CHANGELOG-AND-LIMITATIONS.md](docs/CHANGELOG-AND-LIMITATIONS.md)）：
 - **判定依据**：该陈述已附带明确本地/原典引用标记（[docs/TRACEABILITY-AND-TESTS.md](docs/TRACEABILITY-AND-TESTS.md)、[docs/EVIDENCE-AND-RULES.md](docs/EVIDENCE-AND-RULES.md)），支持直接回溯核验。
 - **关联证据**：[docs/TRACEABILITY-AND-TESTS.md](docs/TRACEABILITY-AND-TESTS.md)；[docs/EVIDENCE-AND-RULES.md](docs/EVIDENCE-AND-RULES.md)；[docs/archive/SPEC-v0.1.md](docs/archive/SPEC-v0.1.md)；[docs/archive/SPEC-v0.2.md](docs/archive/SPEC-v0.2.md)；[docs/archive/SPEC-v0.3.md](docs/archive/SPEC-v0.3.md)；[docs/CHANGELOG-AND-LIMITATIONS.md](docs/CHANGELOG-AND-LIMITATIONS.md)
 
 ### [已实证 · INFO] 已绑定本地/原典出处（可回溯）
-- **位置**：`README.md` 第 162 行（锚点 `anc_1fc0lzk`）｜ **来源**：`deterministic`
+- **位置**：`README.md` 第 168 行（锚点 `anc_05ca6ke`）｜ **来源**：`deterministic`
 - **原文摘录**：> - [.verimark/audit-report.md](.verimark/audit-report.md)
 - **判定依据**：该陈述已附带明确本地/原典引用标记（[.verimark/audit-report.md](.verimark/audit-report.md)），支持直接回溯核验。
 - **关联证据**：[.verimark/audit-report.md](.verimark/audit-report.md)
 
 ### [已实证 · INFO] 已绑定本地/原典出处（可回溯）
-- **位置**：`README.md` 第 163 行（锚点 `anc_0fz2814`）｜ **来源**：`deterministic`
+- **位置**：`README.md` 第 169 行（锚点 `anc_07wddoy`）｜ **来源**：`deterministic`
 - **原文摘录**：> - [.verimark/effective-overrides.md](.verimark/effective-overrides.md)
 - **判定依据**：该陈述已附带明确本地/原典引用标记（[.verimark/effective-overrides.md](.verimark/effective-overrides.md)），支持直接回溯核验。
 - **关联证据**：[.verimark/effective-overrides.md](.verimark/effective-overrides.md)
 
 ### [已实证 · INFO] 已绑定本地/原典出处（可回溯）
-- **位置**：`README.md` 第 164 行（锚点 `anc_1fzg5fi`）｜ **来源**：`deterministic`
+- **位置**：`README.md` 第 170 行（锚点 `anc_0cgi8bt`）｜ **来源**：`deterministic`
 - **原文摘录**：> - [.verimark/human-signoff.md](.verimark/human-signoff.md)
 - **判定依据**：该陈述已附带明确本地/原典引用标记（[.verimark/human-signoff.md](.verimark/human-signoff.md)），支持直接回溯核验。
 - **关联证据**：[.verimark/human-signoff.md](.verimark/human-signoff.md)
@@ -175,6 +193,30 @@
 - **原文摘录**：> | `V04-B05` | 中学生可读默认中文界面（Web Studio + Chrome MV3 扩展同步）、四问题证据卡、仅附出处待核验分段展示与可折叠「查看技术核验明细」 | P1 | 已实现并测试 | `packages/web/src/app.ts`, `packages/web/src/styles.css`, `packages/extension/src/content.ts`, `packages/extension/popup.html`, `tests/stage-b-workflow.test.ts` |
 - **判定依据**：V04-B05 对应的全部实现载体均已在当前仓库中定位核验。
 - **关联证据**：packages/web/src/app.ts；packages/web/src/styles；packages/extension/src/content.ts；packages/extension/popup.html；tests/stage-b-workflow.test.ts
+
+### [已实证 · INFO] 规格已映射实证（V04-C01）
+- **位置**：`docs/TRACEABILITY-AND-TESTS.md` 第 41 行（锚点 `anc_0wvx1fw`）｜ **来源**：`deterministic`
+- **原文摘录**：> | `V04-C01` | 横向纯代码确定性决策核：风险 × 置信度 × 证据充分性三轴矩阵、确定性红线绝对支配、OOD `other` 防误放行与全 `[0, 1]` 严格 Schema 校验 | P1 | 已实现并测试 | `packages/core/src/decision-engine.ts`, `packages/core/src/types.ts`, `packages/core/src/deterministic-engine.ts`, `tests/decision-engine.test.ts` |
+- **判定依据**：V04-C01 对应的全部实现载体均已在当前仓库中定位核验。
+- **关联证据**：packages/core/src/decision-engine.ts；packages/core/src/types.ts；packages/core/src/deterministic-engine.ts；tests/decision-engine.test.ts
+
+### [已实证 · INFO] 规格已映射实证（V04-C02）
+- **位置**：`docs/TRACEABILITY-AND-TESTS.md` 第 42 行（锚点 `anc_0gtjsl4`）｜ **来源**：`deterministic`
+- **原文摘录**：> | `V04-C02` | 可插拔 `gemini-decision-2` REST 适配器（`/v1beta/decisions`、`x-goog-api-key`、零输出 Token、分批重试与 429 退避、防 SSRF 与脱敏）及智能 PDF `PAGE_TEXT` / `PAGE_IMAGE` Token 策略 | P1 | 已实现并测试 | `packages/core/src/gemini-decision-adapter.ts`, `packages/cli/src/index.ts`, `packages/cli/src/server.ts`, `packages/web/src/app.ts`, `tests/decision-engine.test.ts` |
+- **判定依据**：V04-C02 对应的全部实现载体均已在当前仓库中定位核验。
+- **关联证据**：packages/core/src/gemini-decision-adapter.ts；packages/cli/src/index.ts；packages/cli/src/server.ts；packages/web/src/app.ts；tests/decision-engine.test.ts
+
+### [已实证 · INFO] 规格已映射实证（V04-C03）
+- **位置**：`docs/TRACEABILITY-AND-TESTS.md` 第 43 行（锚点 `anc_079tiq5`）｜ **来源**：`deterministic`
+- **原文摘录**：> | `V04-C03` | 概率校准与选择性风险评估工具链（Brier Score、Log Loss、ECE、Reliability Diagram 分桶、Selective Risk/Coverage 曲线与模型迁移对比） | P1 | 已实现并测试 | `packages/core/src/calibration.ts`, `docs/DECISION-ENGINE.md`, `tests/decision-engine.test.ts` |
+- **判定依据**：V04-C03 对应的全部实现载体均已在当前仓库中定位核验。
+- **关联证据**：packages/core/src/calibration.ts；docs/DECISION-ENGINE.md；tests/decision-engine.test.ts
+
+### [已实证 · INFO] 规格已映射实证（V04-C04）
+- **位置**：`docs/TRACEABILITY-AND-TESTS.md` 第 44 行（锚点 `anc_07rzaof`）｜ **来源**：`deterministic`
+- **原文摘录**：> | `V04-C04` | 按需 L4 智能升级路由（仅对高风险/低置信升级断言聚焦送审，零升级断言时跳过高成本深度生成调用） | P1 | 已实现并测试 | `packages/core/src/byok-client.ts`, `packages/cli/src/server.ts`, `tests/decision-engine.test.ts` |
+- **判定依据**：V04-C04 对应的全部实现载体均已在当前仓库中定位核验。
+- **关联证据**：packages/core/src/byok-client.ts；packages/cli/src/server.ts；tests/decision-engine.test.ts
 
 ### [已实证 · INFO] 规格已映射实证（SPEC-01）
 - **位置**：`docs/archive/SPEC-v0.1.md` 第 9 行（锚点 `anc_1ox7aeu`）｜ **来源**：`deterministic`
