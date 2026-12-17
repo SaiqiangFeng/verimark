@@ -1,12 +1,13 @@
 /**
- * Core data structures and open exoskeleton protocol types for VeriMark V0.2.
+ * Core data structures and open exoskeleton protocol types for VeriMark V0.4.
  *
  * Design principles:
  * - Strictly tri-state overall verdict (PASS | NEEDS_HUMAN | FAIL); never a fake 0-100 score.
  * - Strictly separate L1 deterministic checks, L2 live public-registry checks, L3 writing signals,
  *   and L4 BYOK LLM inference — never disguise unchecked links or heuristic signals as proven facts.
+ * - Explicitly distinguish "cited_unverified" vs "source_exists" vs "source_supports" vs "source_conflicts".
  * - Genre & epistemic register gating so literary/artistic expression is never falsely flagged.
- * - Non-destructive anchoring via W3C-inspired quote fingerprints, PDF page bounds, and normalized image regions.
+ * - Non-destructive anchoring via W3C Web Annotation selectors, PDF page bounds, and normalized image regions.
  */
 
 export type AuditMode = 'lite' | 'full';
@@ -19,6 +20,43 @@ export type ClaimStatus =
   | 'conflict'
   | 'inference'
   | 'unknown';
+
+/**
+ * Explicit source verification lifecycle (Charter §7.2):
+ * Separates citing a link, verifying the source exists, and verifying it supports the claim.
+ */
+export type SourceVerificationState =
+  | 'cited_unverified'
+  | 'source_exists'
+  | 'source_supports'
+  | 'source_partially_supports'
+  | 'source_conflicts'
+  | 'source_retracted_or_invalid'
+  | 'unreachable';
+
+/**
+ * Explicit C2PA verification depth (Charter §7.4):
+ * Prevents raw metadata/box detection from being conflated with cryptographic signature verification.
+ */
+export type C2paVerificationStage =
+  | 'none'
+  | 'metadata_declared_only'
+  | 'jumbf_box_detected_unverified';
+
+/** Lightweight PROV-O-compatible audit trail entry (Charter §7.3). */
+export interface VerificationRecord {
+  checkedAt: string;
+  method:
+    | 'deterministic_rule'
+    | 'public_registry'
+    | 'http_probe'
+    | 'binary_metadata'
+    | 'byok_llm'
+    | 'human_review';
+  actor: string;
+  state: SourceVerificationState;
+  note?: string;
+}
 
 export type Severity = 'blocker' | 'high' | 'medium' | 'info';
 
@@ -154,6 +192,10 @@ export interface AnnotationItem {
   origin: EvidenceOrigin;
   verificationLayer?: VerificationLayer;
   sourceTier?: SourceTier;
+  /** Explicit source verification state separating citation presence, source existence, and claim support. */
+  sourceState?: SourceVerificationState;
+  /** Lightweight PROV-O-compatible provenance & check record. */
+  verificationRecord?: VerificationRecord;
   register?: SentenceRegister;
   /** True only when actually verified via L1 closed-loop/code/EXIF, L2 live check, or human sign-off. */
   citationVerified?: boolean;
@@ -173,6 +215,8 @@ export interface SourceEvaluation {
   label: string;
   kind: 'document_host' | 'url' | 'doi' | 'arxiv' | 'bibliography_entry' | 'vague_attribution';
   tier: SourceTier;
+  sourceState?: SourceVerificationState;
+  checkedAt?: string;
   domain?: string;
   author?: string;
   publishedAt?: string;
@@ -197,7 +241,10 @@ export interface ProbingQuestion {
 export interface ClaimGroundingBreakdown {
   totalSentences: number;
   verifiableClaims: number;
+  /** Truly verified claims (local closed-loop baseline, live registry hit, or human sign-off). */
   groundedClaims: number;
+  /** Claims with an attached link/citation that has NOT yet been live-verified. */
+  citedUnverifiedClaims: number;
   unverifiedClaims: number;
   conflictClaims: number;
   rhetoricExempted: number;
@@ -377,6 +424,8 @@ export interface ImageForensicResult {
   digitalSourceType?: string;
   /** Claim generator / signer extracted from C2PA JUMBF metadata box. */
   c2paClaimGenerator?: string;
+  /** Explicit C2PA verification depth: separates raw metadata detection from cryptographic signature verification. */
+  c2paVerificationStage?: C2paVerificationStage;
   rawMetadata: Record<string, string>;
   notes: string[];
 }
@@ -397,6 +446,8 @@ export interface CoverageDeclaration {
 
 export interface ReportCounts {
   verified: number;
+  /** Subset of citation annotations that have an attached citation/URL NOT yet live-verified. */
+  citedUnverified?: number;
   unverified: number;
   conflict: number;
   inference: number;
@@ -409,8 +460,8 @@ export interface ReportCounts {
 }
 
 export interface InspectionReport {
-  schemaVersion: '0.3.0';
-  toolVersion: '0.3.0';
+  schemaVersion: '0.4.0';
+  toolVersion: '0.4.0';
   reportId: string;
   generatedAt: string;
   mode: AuditMode;

@@ -1,4 +1,5 @@
 export * from './types.js';
+export * from './security.js';
 export * from './profiles.js';
 export * from './parser.js';
 export * from './genre.js';

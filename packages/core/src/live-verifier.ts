@@ -1,12 +1,11 @@
-import { buildTextAnchor, parseDocument, stableHash } from './parser.js';
 import { detectDocumentGenre } from './genre.js';
+import { buildTextAnchor, parseDocument, stableHash } from './parser.js';
 import { buildScholarSummary } from './scholar-notes.js';
+import { DEFAULT_USER_AGENT, safeFetchPublic, type HostIpResolver } from './security.js';
+import { computeCountsAndVerdict } from './verdict.js';
 import type {
-  AnnotationItem,
   InputDocument,
   InspectionReport,
-  OverallVerdict,
-  ReportCounts,
   SourceEvaluation,
 } from './types.js';
 
@@ -15,34 +14,14 @@ export interface LiveVerifyOptions {
   maxChecks?: number;
   /** Timeout per HTTP request in milliseconds. */
   timeoutMs?: number;
-}
-
-const USER_AGENT = 'VeriMark/0.2 (+https://github.com/SaiqiangFeng/verimark)';
-
-export function isSafePublicUrl(raw: string): boolean {
-  try {
-    const u = new URL(raw);
-    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
-    const host = u.hostname.toLowerCase();
-    if (
-      host === 'localhost' ||
-      host === '127.0.0.1' ||
-      host === '0.0.0.0' ||
-      host === '::1' ||
-      host === '[::1]' ||
-      host.endsWith('.local') ||
-      host.endsWith('.internal') ||
-      /^10\./.test(host) ||
-      /^192\.168\./.test(host) ||
-      /^169\.254\./.test(host) ||
-      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
-    ) {
-      return false;
-    }
-    return true;
-  } catch {
-    return false;
-  }
+  /** Maximum HTTP redirects followed per URL (every hop is re-validated). */
+  maxRedirects?: number;
+  /** Maximum response body size in bytes per probe. */
+  maxResponseBytes?: number;
+  /** Optional DNS IP resolver (injected in Node/CLI to block DNS rebinding to private IPs). */
+  resolveHostIps?: HostIpResolver;
+  /** Optional custom fetch implementation (for deterministic unit/adversarial testing). */
+  fetchImpl?: typeof fetch;
 }
 
 function normalizeTokens(str: string): Set<string> {
@@ -65,23 +44,13 @@ function tokenOverlapRatio(queryTitle: string, candidateTitle: string): number {
   return shared / Math.min(a.size, b.size);
 }
 
-async function fetchWithTimeout(url: string, timeoutMs: number, accept = 'application/json'): Promise<Response> {
-  return fetch(url, {
-    headers: {
-      'User-Agent': USER_AGENT,
-      Accept: accept,
-    },
-    redirect: 'follow',
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-}
-
 async function verifyDoi(
   src: SourceEvaluation,
-  timeoutMs: number
+  options: LiveVerifyOptions
 ): Promise<{
   ok: boolean;
   retracted?: boolean;
+  blocked?: boolean;
   status?: number;
   canonicalTitle?: string;
   year?: string;
@@ -89,7 +58,19 @@ async function verifyDoi(
   note: string;
 }> {
   const doi = src.target.replace(/^https?:\/\/doi\.org\//i, '').trim();
-  const res = await fetchWithTimeout(`https://api.crossref.org/works/${encodeURIComponent(doi)}`, timeoutMs);
+  const res = await safeFetchPublic(`https://api.crossref.org/works/${encodeURIComponent(doi)}`, {
+    timeoutMs: options.timeoutMs ?? 7000,
+    maxRedirects: options.maxRedirects ?? 3,
+    maxResponseBytes: options.maxResponseBytes ?? 512_000,
+    accept: 'application/json',
+    userAgent: DEFAULT_USER_AGENT,
+    resolveHostIps: options.resolveHostIps,
+    fetchImpl: options.fetchImpl,
+  });
+
+  if (res.blockedReason) {
+    return { ok: false, blocked: true, status: res.status, note: res.error ?? '请求被安全策略拦截。' };
+  }
   if (res.status === 404) {
     return {
       ok: false,
@@ -98,9 +79,14 @@ async function verifyDoi(
     };
   }
   if (!res.ok) {
-    return { ok: false, status: res.status, note: `Crossref 返回 HTTP ${res.status}，暂无法确认。` };
+    return {
+      ok: false,
+      status: res.status,
+      note: res.error ?? `Crossref 返回 HTTP ${res.status}，暂无法确认。`,
+    };
   }
-  const data = (await res.json()) as {
+
+  let data: {
     message?: {
       title?: string[];
       author?: Array<{ family?: string; given?: string }>;
@@ -110,6 +96,12 @@ async function verifyDoi(
       relation?: Record<string, unknown>;
     };
   };
+  try {
+    data = JSON.parse(res.text);
+  } catch {
+    return { ok: false, status: res.status, note: 'Crossref 返回非 JSON 内容，暂无法解析。' };
+  }
+
   const msg = data.message;
   const title = msg?.title?.[0];
   const author = msg?.author?.[0] ? `${msg.author[0].given ?? ''} ${msg.author[0].family ?? ''}`.trim() : undefined;
@@ -140,25 +132,38 @@ async function verifyDoi(
     canonicalTitle: title,
     year,
     author,
-    note: `Crossref 实查命中：「${title ?? doi}」${venue ? `（${venue}${year ? `, ${year}` : ''}）` : year ? `（${year}）` : ''}`,
+    note: `Crossref 实查命中（仅证实文献存在，请人工复核是否支持正文观点）：「${title ?? doi}」${venue ? `（${venue}${year ? `, ${year}` : ''}）` : year ? `（${year}）` : ''}`,
   };
 }
 
 async function verifyArxiv(
   src: SourceEvaluation,
-  timeoutMs: number
-): Promise<{ ok: boolean; status?: number; canonicalTitle?: string; note: string }> {
+  options: LiveVerifyOptions
+): Promise<{ ok: boolean; blocked?: boolean; status?: number; canonicalTitle?: string; note: string }> {
   const id = src.target.replace(/^https?:\/\/arxiv\.org\/abs\//i, '').trim();
-  const res = await fetchWithTimeout(
+  const res = await safeFetchPublic(
     `https://export.arxiv.org/api/query?id_list=${encodeURIComponent(id)}`,
-    timeoutMs,
-    'application/atom+xml'
+    {
+      timeoutMs: options.timeoutMs ?? 7000,
+      maxRedirects: options.maxRedirects ?? 3,
+      maxResponseBytes: options.maxResponseBytes ?? 512_000,
+      accept: 'application/atom+xml',
+      userAgent: DEFAULT_USER_AGENT,
+      resolveHostIps: options.resolveHostIps,
+      fetchImpl: options.fetchImpl,
+    }
   );
-  if (!res.ok) {
-    return { ok: false, status: res.status, note: `arXiv API 返回 HTTP ${res.status}，暂无法确认。` };
+  if (res.blockedReason) {
+    return { ok: false, blocked: true, status: res.status, note: res.error ?? '请求被安全策略拦截。' };
   }
-  const xml = await res.text();
-  const entryMatch = xml.match(/<entry>[\s\S]*?<title>([\s\S]*?)<\/title>/i);
+  if (!res.ok) {
+    return {
+      ok: false,
+      status: res.status,
+      note: res.error ?? `arXiv API 返回 HTTP ${res.status}，暂无法确认。`,
+    };
+  }
+  const entryMatch = res.text.match(/<entry>[\s\S]*?<title>([\s\S]*?)<\/title>/i);
   const title = entryMatch?.[1]?.replace(/\s+/g, ' ').trim();
   if (!title || /^Error$/i.test(title)) {
     return {
@@ -171,14 +176,22 @@ async function verifyArxiv(
     ok: true,
     status: 200,
     canonicalTitle: title,
-    note: `arXiv 实查命中预印本：「${title}」（注意：预印本未经正式同行评审）`,
+    note: `arXiv 实查命中预印本（仅证实条目存在且预印本未经正式同行评审）：「${title}」`,
   };
 }
 
 async function verifyBibliographyEntry(
   src: SourceEvaluation,
-  timeoutMs: number
-): Promise<{ ok: boolean; retracted?: boolean; canonicalTitle?: string; doiUrl?: string; year?: string; note: string }> {
+  options: LiveVerifyOptions
+): Promise<{
+  ok: boolean;
+  retracted?: boolean;
+  blocked?: boolean;
+  canonicalTitle?: string;
+  doiUrl?: string;
+  year?: string;
+  note: string;
+}> {
   const query = src.target
     .replace(/^\[?\d+\]?\.?\s*/, '')
     .replace(/\s+/g, ' ')
@@ -188,14 +201,26 @@ async function verifyBibliographyEntry(
     return { ok: false, note: '参考文献信息过短，无法构造有效公开库检索。' };
   }
 
-  const res = await fetchWithTimeout(
+  const res = await safeFetchPublic(
     `https://api.openalex.org/works?search=${encodeURIComponent(query)}&per-page=3`,
-    timeoutMs
+    {
+      timeoutMs: options.timeoutMs ?? 7000,
+      maxRedirects: options.maxRedirects ?? 3,
+      maxResponseBytes: options.maxResponseBytes ?? 512_000,
+      accept: 'application/json',
+      userAgent: DEFAULT_USER_AGENT,
+      resolveHostIps: options.resolveHostIps,
+      fetchImpl: options.fetchImpl,
+    }
   );
-  if (!res.ok) {
-    return { ok: false, note: `OpenAlex 返回 HTTP ${res.status}，暂无法确认。` };
+  if (res.blockedReason) {
+    return { ok: false, blocked: true, note: res.error ?? '请求被安全策略拦截。' };
   }
-  const data = (await res.json()) as {
+  if (!res.ok) {
+    return { ok: false, note: res.error ?? `OpenAlex 返回 HTTP ${res.status}，暂无法确认。` };
+  }
+
+  let data: {
     results?: Array<{
       title?: string;
       display_name?: string;
@@ -204,6 +229,12 @@ async function verifyBibliographyEntry(
       is_retracted?: boolean;
     }>;
   };
+  try {
+    data = JSON.parse(res.text);
+  } catch {
+    return { ok: false, note: 'OpenAlex 返回非 JSON 内容，暂无法解析。' };
+  }
+
   const results = data.results ?? [];
   for (const cand of results) {
     const candTitle = cand.title ?? cand.display_name;
@@ -226,7 +257,7 @@ async function verifyBibliographyEntry(
         canonicalTitle: candTitle,
         doiUrl: cand.doi ?? undefined,
         year: cand.publication_year?.toString(),
-        note: `OpenAlex 实查命中匹配文献：「${candTitle}」${cand.publication_year ? `（${cand.publication_year}）` : ''}`,
+        note: `OpenAlex 实查命中匹配文献（仅证实文献存在，请人工复核是否支持正文观点）：「${candTitle}」${cand.publication_year ? `（${cand.publication_year}）` : ''}`,
       };
     }
   }
@@ -238,27 +269,48 @@ async function verifyBibliographyEntry(
 
 async function verifyWebUrl(
   src: SourceEvaluation,
-  timeoutMs: number
+  options: LiveVerifyOptions
 ): Promise<{
   ok: boolean;
+  blocked?: boolean;
   status?: number;
+  finalUrl?: string;
   title?: string;
   author?: string;
   publishedAt?: string;
   note: string;
 }> {
-  if (!isSafePublicUrl(src.target)) {
-    return { ok: false, note: 'URL 为非公开或内网地址，已由 SSRF 安全策略拦截。' };
+  const res = await safeFetchPublic(src.target, {
+    timeoutMs: options.timeoutMs ?? 7000,
+    maxRedirects: options.maxRedirects ?? 4,
+    maxResponseBytes: options.maxResponseBytes ?? 512_000,
+    accept: 'text/html,application/xhtml+xml,*/*;q=0.8',
+    userAgent: DEFAULT_USER_AGENT,
+    resolveHostIps: options.resolveHostIps,
+    fetchImpl: options.fetchImpl,
+  });
+
+  if (res.blockedReason) {
+    return {
+      ok: false,
+      blocked: true,
+      status: res.status,
+      finalUrl: res.finalUrl,
+      note: res.error ?? '目标 URL 或其重定向目标未通过 SSRF 公开网络安全策略，已拦截。',
+    };
   }
-  const res = await fetchWithTimeout(src.target, timeoutMs, 'text/html,application/xhtml+xml,*/*;q=0.8');
   if (!res.ok) {
     return {
       ok: false,
       status: res.status,
-      note: `目标链接不可达（HTTP ${res.status}），存在死链或 AI 编造 URL 风险。`,
+      finalUrl: res.finalUrl,
+      note: res.status
+        ? `目标链接不可达（HTTP ${res.status}），存在死链或 AI 编造 URL 风险。`
+        : res.error ?? '目标链接网络探测失败，暂无法确认。',
     };
   }
-  const text = (await res.text()).slice(0, 32000);
+
+  const text = res.text.slice(0, 32000);
   const title = text.match(/<title[^>]*>([^<]{1,160})<\/title>/i)?.[1]?.replace(/\s+/g, ' ').trim();
   const author =
     text.match(/<meta[^>]+name=["']author["'][^>]+content=["']([^"']{1,80})["']/i)?.[1]?.trim() ??
@@ -270,6 +322,7 @@ async function verifyWebUrl(
     return {
       ok: false,
       status: 404,
+      finalUrl: res.finalUrl,
       title,
       note: `目标页面标题显示为失效页（「${title}」），疑似软 404 死链。`,
     };
@@ -278,52 +331,18 @@ async function verifyWebUrl(
   return {
     ok: true,
     status: res.status,
+    finalUrl: res.finalUrl,
     title,
     author,
     publishedAt,
-    note: `链接可达（HTTP ${res.status}）${title ? `，页面标题：「${title}」` : ''}${author ? `，作者：${author}` : ''}。`,
+    note: `链接可达（HTTP ${res.status} · 仅证实来源页面存在，尚未自动判定正文支持关系）${title ? `，页面标题：「${title}」` : ''}${author ? `，作者：${author}` : ''}。`,
   };
-}
-
-function recomputeReportMetrics(report: InspectionReport): void {
-  const counts: ReportCounts = {
-    verified: 0,
-    unverified: 0,
-    conflict: 0,
-    inference: 0,
-    unknown: 0,
-    total: report.annotations.length,
-    blockers: 0,
-    high: 0,
-    medium: 0,
-    info: 0,
-  };
-  for (const a of report.annotations) {
-    counts[a.status]++;
-    if (a.severity === 'blocker') counts.blockers++;
-    else if (a.severity === 'high') counts.high++;
-    else if (a.severity === 'medium') counts.medium++;
-    else counts.info++;
-  }
-  report.counts = counts;
-
-  let verdict: OverallVerdict = 'PASS';
-  let summary = '在当前已覆盖检查范围内未发现阻断性冲突或未核高危项。';
-  if (counts.blockers > 0) {
-    verdict = 'FAIL';
-    summary = `检出 ${counts.blockers} 项阻断级冲突/硬伤（共 ${counts.conflict} 处冲突、${counts.unverified} 处缺出处）。建议修复或挂载非破坏性外骨骼补丁后再交付。`;
-  } else if (counts.conflict > 0 || counts.unverified > 0 || counts.unknown > 0 || counts.high > 0) {
-    verdict = 'NEEDS_HUMAN';
-    summary = `未触发硬阻断，但存在 ${counts.unverified} 处缺出处待核、${counts.conflict} 处冲突/夸大、${counts.inference} 处推断语态及 ${counts.unknown} 处来源未明/盲区，需人工复核或挂载说明补丁。`;
-  }
-  report.verdict = verdict;
-  report.verdictSummary = summary;
 }
 
 /**
  * L2 Opt-in Live Public Registry Verifier (zero API key required):
- * Verifies DOIs (Crossref), arXiv preprints, unlinked bibliography entries (OpenAlex),
- * and external URLs (SSRF-safe liveness & metadata probe).
+ * Verifies DOIs (Crossref + retraction checks), arXiv preprints, unlinked bibliography entries (OpenAlex + retraction checks),
+ * and external URLs via SSRF-hardened manual-redirect & DNS-IP-validated probes.
  */
 export async function runLiveSourceVerification(
   baseReport: InspectionReport,
@@ -331,7 +350,6 @@ export async function runLiveSourceVerification(
   options: LiveVerifyOptions = {}
 ): Promise<InspectionReport> {
   const maxChecks = options.maxChecks ?? 10;
-  const timeoutMs = options.timeoutMs ?? 7000;
   const now = new Date().toISOString();
 
   const report: InspectionReport = structuredClone(baseReport);
@@ -375,11 +393,13 @@ export async function runLiveSourceVerification(
 
       if (src.kind === 'doi') {
         checkedCount++;
-        const r = await verifyDoi(src, timeoutMs);
+        const r = await verifyDoi(src, options);
         src.httpStatus = r.status;
+        src.checkedAt = now;
         if (r.ok) {
           src.verifiedLive = true;
           src.tier = 'S0_primary';
+          src.sourceState = 'source_exists';
           src.echoRisk = 'low';
           src.author = r.author ?? src.author;
           src.publishedAt = r.year ?? src.publishedAt;
@@ -387,14 +407,22 @@ export async function runLiveSourceVerification(
           report.annotations.push({
             id: `ann_live_${stableHash(`doi:ok:${src.target}`)}`,
             ruleId: 'rule:live-citation-check',
-            title: `L2 实查命中 DOI：${r.canonicalTitle?.slice(0, 48) ?? src.label}`,
-            marginNote: `✅ Crossref 实查命中：${(r.canonicalTitle ?? src.label).slice(0, 32)}`,
+            title: `来源存在 · Crossref 命中 DOI：${r.canonicalTitle?.slice(0, 48) ?? src.label}`,
+            marginNote: `✅ 来源存在（Crossref 命中，请复核内容支持关系）：${(r.canonicalTitle ?? src.label).slice(0, 28)}`,
             status: 'verified',
             severity: 'info',
             category: 'citation',
             origin: 'live_verifier',
             verificationLayer: 'L2_live_public',
             sourceTier: 'S0_primary',
+            sourceState: 'source_exists',
+            verificationRecord: {
+              checkedAt: now,
+              method: 'public_registry',
+              actor: 'verimark:crossref',
+              state: 'source_exists',
+              note: r.note,
+            },
             citationVerified: true,
             anchor,
             explanation: r.note,
@@ -407,6 +435,7 @@ export async function runLiveSourceVerification(
           src.verifiedLive = true;
           src.retracted = true;
           src.tier = 'S4_broken_or_fabricated';
+          src.sourceState = 'source_retracted_or_invalid';
           src.echoRisk = 'high';
           src.rationale = r.note;
           report.annotations.push({
@@ -420,6 +449,14 @@ export async function runLiveSourceVerification(
             origin: 'live_verifier',
             verificationLayer: 'L2_live_public',
             sourceTier: 'S4_broken_or_fabricated',
+            sourceState: 'source_retracted_or_invalid',
+            verificationRecord: {
+              checkedAt: now,
+              method: 'public_registry',
+              actor: 'verimark:crossref',
+              state: 'source_retracted_or_invalid',
+              note: r.note,
+            },
             citationVerified: false,
             anchor,
             explanation: r.note,
@@ -431,6 +468,7 @@ export async function runLiveSourceVerification(
         } else if (r.status === 404) {
           src.verifiedLive = true;
           src.tier = 'S4_broken_or_fabricated';
+          src.sourceState = 'source_retracted_or_invalid';
           src.echoRisk = 'high';
           src.rationale = r.note;
           report.annotations.push({
@@ -444,6 +482,14 @@ export async function runLiveSourceVerification(
             origin: 'live_verifier',
             verificationLayer: 'L2_live_public',
             sourceTier: 'S4_broken_or_fabricated',
+            sourceState: 'source_retracted_or_invalid',
+            verificationRecord: {
+              checkedAt: now,
+              method: 'public_registry',
+              actor: 'verimark:crossref',
+              state: 'source_retracted_or_invalid',
+              note: r.note,
+            },
             citationVerified: false,
             anchor,
             explanation: r.note,
@@ -452,26 +498,40 @@ export async function runLiveSourceVerification(
             rewriteOptions: [],
             createdAt: now,
           });
+        } else {
+          src.sourceState = 'unreachable';
+          src.rationale = r.note;
         }
       } else if (src.kind === 'arxiv') {
         checkedCount++;
-        const r = await verifyArxiv(src, timeoutMs);
+        const r = await verifyArxiv(src, options);
         src.httpStatus = r.status;
+        src.checkedAt = now;
         if (r.ok) {
           src.verifiedLive = true;
           src.tier = 'S0_primary';
+          src.sourceState = 'source_exists';
+          src.echoRisk = 'low';
           src.rationale = r.note;
           report.annotations.push({
             id: `ann_live_${stableHash(`arxiv:ok:${src.target}`)}`,
             ruleId: 'rule:live-citation-check',
-            title: `L2 实查命中 arXiv：${r.canonicalTitle?.slice(0, 48) ?? src.label}`,
-            marginNote: `✅ arXiv 实查存在（预印本）：${(r.canonicalTitle ?? src.label).slice(0, 28)}`,
+            title: `来源存在 · arXiv 命中预印本：${r.canonicalTitle?.slice(0, 48) ?? src.label}`,
+            marginNote: `✅ arXiv 存在（预印本未经同行评审，请核对内容支持关系）`,
             status: 'verified',
             severity: 'info',
             category: 'citation',
             origin: 'live_verifier',
             verificationLayer: 'L2_live_public',
             sourceTier: 'S0_primary',
+            sourceState: 'source_exists',
+            verificationRecord: {
+              checkedAt: now,
+              method: 'public_registry',
+              actor: 'verimark:arxiv',
+              state: 'source_exists',
+              note: r.note,
+            },
             citationVerified: true,
             anchor,
             explanation: r.note,
@@ -483,6 +543,7 @@ export async function runLiveSourceVerification(
         } else if (r.status === 404) {
           src.verifiedLive = true;
           src.tier = 'S4_broken_or_fabricated';
+          src.sourceState = 'source_retracted_or_invalid';
           src.echoRisk = 'high';
           src.rationale = r.note;
           report.annotations.push({
@@ -496,6 +557,14 @@ export async function runLiveSourceVerification(
             origin: 'live_verifier',
             verificationLayer: 'L2_live_public',
             sourceTier: 'S4_broken_or_fabricated',
+            sourceState: 'source_retracted_or_invalid',
+            verificationRecord: {
+              checkedAt: now,
+              method: 'public_registry',
+              actor: 'verimark:arxiv',
+              state: 'source_retracted_or_invalid',
+              note: r.note,
+            },
             citationVerified: false,
             anchor,
             explanation: r.note,
@@ -504,26 +573,39 @@ export async function runLiveSourceVerification(
             rewriteOptions: [],
             createdAt: now,
           });
+        } else {
+          src.sourceState = 'unreachable';
+          src.rationale = r.note;
         }
       } else if (src.kind === 'bibliography_entry') {
         checkedCount++;
-        const r = await verifyBibliographyEntry(src, timeoutMs);
+        const r = await verifyBibliographyEntry(src, options);
+        src.checkedAt = now;
         if (r.ok) {
           src.verifiedLive = true;
           src.tier = 'S0_primary';
+          src.sourceState = 'source_exists';
           src.echoRisk = 'low';
           src.rationale = r.note;
           report.annotations.push({
             id: `ann_live_${stableHash(`bib:ok:${src.target}`)}`,
             ruleId: 'rule:live-citation-check',
-            title: `L2 公开库命中参考文献：${r.canonicalTitle?.slice(0, 46) ?? src.label}`,
-            marginNote: `✅ OpenAlex 命中该文献（${r.year ?? '年份见原页'}）`,
+            title: `来源存在 · OpenAlex 命中参考文献：${r.canonicalTitle?.slice(0, 46) ?? src.label}`,
+            marginNote: `✅ 来源存在（OpenAlex 命中 · ${r.year ?? '年份见原页'}，请复核支持关系）`,
             status: 'verified',
             severity: 'info',
             category: 'citation',
             origin: 'live_verifier',
             verificationLayer: 'L2_live_public',
             sourceTier: 'S0_primary',
+            sourceState: 'source_exists',
+            verificationRecord: {
+              checkedAt: now,
+              method: 'public_registry',
+              actor: 'verimark:openalex',
+              state: 'source_exists',
+              note: r.note,
+            },
             citationVerified: true,
             anchor,
             explanation: r.note,
@@ -536,6 +618,7 @@ export async function runLiveSourceVerification(
           src.verifiedLive = true;
           src.retracted = true;
           src.tier = 'S4_broken_or_fabricated';
+          src.sourceState = 'source_retracted_or_invalid';
           src.echoRisk = 'high';
           src.rationale = r.note;
           report.annotations.push({
@@ -549,6 +632,14 @@ export async function runLiveSourceVerification(
             origin: 'live_verifier',
             verificationLayer: 'L2_live_public',
             sourceTier: 'S4_broken_or_fabricated',
+            sourceState: 'source_retracted_or_invalid',
+            verificationRecord: {
+              checkedAt: now,
+              method: 'public_registry',
+              actor: 'verimark:openalex',
+              state: 'source_retracted_or_invalid',
+              note: r.note,
+            },
             citationVerified: false,
             anchor,
             explanation: r.note,
@@ -557,9 +648,13 @@ export async function runLiveSourceVerification(
             rewriteOptions: [],
             createdAt: now,
           });
+        } else if (r.blocked) {
+          src.sourceState = 'unreachable';
+          src.rationale = r.note;
         } else {
           src.verifiedLive = true;
           src.tier = 'S4_broken_or_fabricated';
+          src.sourceState = 'unreachable';
           src.echoRisk = 'high';
           src.rationale = r.note;
           report.annotations.push({
@@ -573,6 +668,14 @@ export async function runLiveSourceVerification(
             origin: 'live_verifier',
             verificationLayer: 'L2_live_public',
             sourceTier: 'S4_broken_or_fabricated',
+            sourceState: 'unreachable',
+            verificationRecord: {
+              checkedAt: now,
+              method: 'public_registry',
+              actor: 'verimark:openalex',
+              state: 'unreachable',
+              note: r.note,
+            },
             citationVerified: false,
             anchor,
             explanation: r.note,
@@ -584,25 +687,67 @@ export async function runLiveSourceVerification(
         }
       } else if (src.kind === 'url' || src.kind === 'document_host') {
         checkedCount++;
-        const r = await verifyWebUrl(src, timeoutMs);
+        const r = await verifyWebUrl(src, options);
         src.httpStatus = r.status;
+        src.checkedAt = now;
         if (r.ok) {
           src.verifiedLive = true;
+          src.sourceState = 'source_exists';
           src.author = r.author ?? src.author;
           src.publishedAt = r.publishedAt ?? src.publishedAt;
           src.rationale = r.note;
-          // Upgrade any unchecked citation annotation that referenced this URL
+          // Upgrade any unchecked citation annotation that referenced this URL (honestly marking source_exists, NOT claiming semantic support!)
           for (const ann of report.annotations) {
             if (ann.evidenceRefs.some((ref) => ref.target === src.target)) {
               ann.citationVerified = true;
+              ann.sourceState = 'source_exists';
               ann.verificationLayer = 'L2_live_public';
-              ann.title = '已实证 · 链接可达（L2 实查确认）';
-              ann.marginNote = `✅ 链接可达（HTTP ${r.status}）：${(r.title ?? src.label).slice(0, 30)}`;
+              ann.verificationRecord = {
+                checkedAt: now,
+                method: 'http_probe',
+                actor: 'verimark:http-probe',
+                state: 'source_exists',
+                note: r.note,
+              };
+              ann.title = '来源可达（L2 实查存在 · 请复核内容是否支持原文）';
+              ann.marginNote = `✅ 来源存在（HTTP ${r.status} · 请核对原页支撑关系）：${(r.title ?? src.label).slice(0, 26)}`;
             }
           }
+        } else if (r.blocked) {
+          src.verifiedLive = false;
+          src.sourceState = 'unreachable';
+          src.rationale = r.note;
+          report.annotations.push({
+            id: `ann_live_${stableHash(`url:blocked:${src.target}`)}`,
+            ruleId: 'rule:live-citation-check',
+            title: `外部链接触发安全策略拦截：${src.domain ?? src.label}`,
+            marginNote: '🛡️ 防 SSRF 安全策略已拦截该链接或其重定向目标',
+            status: 'unknown',
+            severity: 'medium',
+            category: 'citation',
+            origin: 'live_verifier',
+            verificationLayer: 'L2_live_public',
+            sourceTier: src.tier,
+            sourceState: 'unreachable',
+            verificationRecord: {
+              checkedAt: now,
+              method: 'http_probe',
+              actor: 'verimark:ssrf-guard',
+              state: 'unreachable',
+              note: r.note,
+            },
+            citationVerified: false,
+            anchor,
+            explanation: r.note,
+            evidenceRefs: [{ label: src.target, kind: 'url', target: src.target }],
+            suggestedQueries: [],
+            rewriteOptions: [],
+            createdAt: now,
+          });
         } else if (r.status && r.status >= 400) {
           src.verifiedLive = true;
           src.tier = 'S4_broken_or_fabricated';
+          src.sourceState = 'source_retracted_or_invalid';
           src.echoRisk = 'high';
           src.rationale = r.note;
           report.annotations.push({
@@ -616,6 +761,14 @@ export async function runLiveSourceVerification(
             origin: 'live_verifier',
             verificationLayer: 'L2_live_public',
             sourceTier: 'S4_broken_or_fabricated',
+            sourceState: 'source_retracted_or_invalid',
+            verificationRecord: {
+              checkedAt: now,
+              method: 'http_probe',
+              actor: 'verimark:http-probe',
+              state: 'source_retracted_or_invalid',
+              note: r.note,
+            },
             citationVerified: false,
             anchor,
             explanation: r.note,
@@ -624,10 +777,15 @@ export async function runLiveSourceVerification(
             rewriteOptions: [],
             createdAt: now,
           });
+        } else {
+          src.sourceState = 'unreachable';
+          src.rationale = r.note;
         }
       }
     } catch {
-      // Network timeout or DNS failure: stay honest, do not mark broken as fabricated!
+      // Network timeout or DNS failure: stay honest, do not mark unreachable as fabricated!
+      src.sourceState = 'unreachable';
+      src.checkedAt = now;
       src.rationale = `${src.rationale}（L2 联网探测超时或网络受限，未能完成线上复核）`;
     }
   }
@@ -635,13 +793,13 @@ export async function runLiveSourceVerification(
   report.coverage.liveVerificationUsed = true;
   report.coverage.liveCheckedSources = checkedCount;
   report.coverage.checkedScopes.push(
-    `L2 公开库联网实查（已核验 ${checkedCount} 条 DOI/arXiv/文献/URL，零 API Key）`
+    `L2 公开库联网实查（已核验 ${checkedCount} 条 DOI/arXiv/文献/URL，启用逐跳防 SSRF 校验，零 API Key）`
   );
   report.coverage.uncheckedBlindSpots = report.coverage.uncheckedBlindSpots.filter(
-    (b) => !b.includes('未开启实时联网检索')
+    (b) => !b.includes('未开启 L2') && !b.includes('未开启实时联网检索')
   );
   report.coverage.uncheckedBlindSpots.push(
-    'L2 联网实查仅核验学术条目真实存在与网页可达性，不替代人工通读原页逐句核对语义。'
+    'L2 联网实查仅核验学术条目真实存在与网页可达性（source_exists），不替代人工通读原页核对内容是否支持原文主张（source_supports）。'
   );
 
   const genreResult = detectDocumentGenre(parsedDocs, report.profile.id, report.scholarSummary.genre);
@@ -651,7 +809,12 @@ export async function runLiveSourceVerification(
     genreResult,
     annotations: report.annotations,
     sources: report.sourceEvaluations,
+    exemptedLiterarySentences: report.coverage.exemptedLiterarySentences,
   });
-  recomputeReportMetrics(report);
+
+  const recomputed = computeCountsAndVerdict(report.annotations);
+  report.counts = recomputed.counts;
+  report.verdict = recomputed.verdict;
+  report.verdictSummary = recomputed.verdictSummary;
   return report;
 }

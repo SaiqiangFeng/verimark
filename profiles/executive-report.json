@@ -1,27 +1,37 @@
 {
   "id": "executive-report",
-  "name": "工作汇报与呈报验收",
-  "tagline": "适合项目周报、立项/结题汇报、管理层审阅与交付材料",
-  "description": "重点防“把计划写成完成”、防跨表数据打架、防结论超出证据支撑，并支持基准对照。",
+  "name": "高管审呈送报表与汇报",
+  "tagline": "适合周报、季度经营汇报、立项/结题呈报与管理层把关",
+  "description": "直击高管注意力痛点：算术加总与缺分母增长率陷阱、防“计划冒充完成”、预警无风险/成本披露的报喜稿，并输出 Top 3 会上灵魂拷问。",
   "detectionHints": [
     "汇报/交付/验收",
-    "里程碑/进度/KPI",
-    "任务书/目标"
+    "营收/同比/KPI/OKR",
+    "进度/增长率/季度报表"
   ],
   "rules": [
     {
       "id": "rule:verified-citations",
-      "name": "已绑定出处与可核验依据",
-      "description": "识别已附带明确链接、文献卷次、脚注或基准对应的陈述，标记为已实证（Verified）。",
+      "name": "出处绑定与信源层级标注（S0–S4）",
+      "description": "识别已附带链接、DOI、文献卷次或脚注的陈述并评定信源层级；未联网核验时诚实标为“已附出处·待核验”，绝不冒充已实证。",
       "category": "citation",
       "defaultSeverity": "info",
       "enabled": true,
       "minMode": "lite"
     },
     {
+      "id": "rule:bibliography-integrity",
+      "name": "参考文献闭环校验（防孤立/悬空引文）",
+      "description": "比对正文 [1]/[2] 引文编号与文末参考文献清单，精准揪出正文引用但文末查无此条的悬空或疑似 AI 编造编号。",
+      "category": "citation",
+      "defaultSeverity": "blocker",
+      "enabled": true,
+      "minMode": "lite",
+      "llmInstruction": "核查所有正文引文与文末参考文献是否一一对应、是否存在张冠李戴或编造期刊/年份。"
+    },
+    {
       "id": "rule:unverified-dates-stats",
       "name": "无出处硬断言（年代 / 精确数据 / 百分比）",
-      "description": "捕捉包含具体年份、精确统计数字、金额或百分比却缺少来源引用的陈述句。",
+      "description": "捕捉包含具体年份、精确统计数字、金额或百分比却缺少来源引用的可证伪陈述句（自动豁免文学修辞）。",
       "category": "citation",
       "defaultSeverity": "medium",
       "enabled": true,
@@ -30,18 +40,58 @@
     },
     {
       "id": "rule:unverified-quotes-citations",
-      "name": "悬空引文与泛化出处（“据史料 / 研究表明”）",
-      "description": "捕捉直接引号引文或声称“《某书》记载/研究表明”但未给出卷次、作者年份或链接的表达。",
+      "name": "悬空引文与匿名转述回声（“据史料 / 研究表明 / 网传”）",
+      "description": "捕捉声称“《某书》记载/研究表明/据网传”但未给出卷次、作者年份或一手链接的表达，防范 AI 幻觉二次传播回声。",
       "category": "citation",
       "defaultSeverity": "high",
       "enabled": true,
       "minMode": "lite",
-      "llmInstruction": "核查所有引号引文与“某书/某研究指出”是否可能为编造、截断或张冠李戴。"
+      "llmInstruction": "核查所有引号引文与“某书/某研究指出”是否可能为编造、截断、二手回声或张冠李戴。"
+    },
+    {
+      "id": "rule:arithmetic-denominator-check",
+      "name": "报表算术自洽与缺分母增长率审计",
+      "description": "程序验算表格分项加总与合计行是否一致，并捕捉只报高增长率（如 +280%）却隐瞒基数/分母的口径陷阱。",
+      "category": "arithmetic",
+      "defaultSeverity": "blocker",
+      "enabled": true,
+      "minMode": "lite",
+      "llmInstruction": "重点核查增长率基数、分子分母口径是否偷换，以及分项合计是否自洽。"
+    },
+    {
+      "id": "rule:research-methodology-gap",
+      "name": "科研统计口径与回声室风险检查",
+      "description": "检测定量调研/实验结论是否缺少样本量、统计时间窗或对照组披露，并预警缺乏一手源（S0）的二手回声链。",
+      "category": "provenance",
+      "defaultSeverity": "high",
+      "enabled": false,
+      "minMode": "lite",
+      "llmInstruction": "核查研究结论是否交代了样本规模、时间窗口、统计口径与方法局限。"
+    },
+    {
+      "id": "rule:executive-plan-vs-done",
+      "name": "汇报进度夸大与风险成本缺项检查",
+      "description": "识别把“计划/试点/预期”包装为“已完成/已落地”的模糊口径，以及高管汇报中完全回避风险与成本项的报喜不报忧结构。",
+      "category": "epistemic",
+      "defaultSeverity": "high",
+      "enabled": true,
+      "minMode": "lite",
+      "llmInstruction": "识别进度注水、未区分试点与全量上线、以及缺失成本与风险预案的汇报段落。"
+    },
+    {
+      "id": "rule:ai-template-vs-thinking",
+      "name": "AI 模板套话密度与自主思考锚点对照（透明信号，非伪造百分率）",
+      "description": "识别高频模板过渡/平衡空话聚集段，并与文内具身观察/反例质疑等自主思考锚点对照展示，辅助教授/审阅者生成口试追问。",
+      "category": "thinking",
+      "defaultSeverity": "medium",
+      "enabled": true,
+      "minMode": "lite",
+      "llmInstruction": "指出空洞流畅但缺乏具体案例/实证支撑的模板化段落，并提出可验证作者真实理解的追问问题。"
     },
     {
       "id": "rule:absolutist-exaggeration",
       "name": "绝对化与过度夸大措辞",
-      "description": "捕捉“100%”“全部完成”“零误差”“唯一”“绝无仅有”“彻底解决”等高风险绝对断言。",
+      "description": "捕捉“100%”“全部完成”“零误差”“唯一”“彻底解决”等高风险绝对断言（文学/评论修辞自动豁免）。",
       "category": "epistemic",
       "defaultSeverity": "high",
       "enabled": true,
@@ -51,7 +101,7 @@
     {
       "id": "rule:mind-reading-inference",
       "name": "心理臆断（读心术）与主观拔高",
-      "description": "区隔客观事实与心理揣测（“他心里清楚”“生怕”“其实以为”）及说教式总结腔，防止将推断当事实。",
+      "description": "在非虚构/史实/汇报体裁中区隔客观事实与心理揣测（“他心里清楚”“生怕”），防止将推断伪装成史实；文学体裁自动豁免。",
       "category": "epistemic",
       "defaultSeverity": "medium",
       "enabled": false,

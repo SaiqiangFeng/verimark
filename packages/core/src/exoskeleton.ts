@@ -68,7 +68,7 @@ export function renderAuditReportMarkdown(report: InspectionReport): string {
   if (report.scholarSummary.claimGrounding) {
     const cg = report.scholarSummary.claimGrounding;
     lines.push(
-      `- **原子断言落地拆解（共 ${cg.totalSentences} 句）**：可核查断言 ${cg.verifiableClaims} 条（已实证/附源 ${cg.groundedClaims} ｜ 待核实 ${cg.unverifiedClaims} ｜ 冲突高危 ${cg.conflictClaims}）｜ 修辞/非事实豁免 ${cg.rhetoricExempted} 句`
+      `- **原子断言落地拆解（共 ${cg.totalSentences} 句）**：可核查断言 ${cg.verifiableClaims} 条（已核实 ${cg.groundedClaims} ｜ 已附出处待核验 ${cg.citedUnverifiedClaims ?? 0} ｜ 缺出处待核 ${cg.unverifiedClaims} ｜ 冲突高危 ${cg.conflictClaims}）｜ 修辞/非事实豁免 ${cg.rhetoricExempted} 句`
     );
   }
   if (

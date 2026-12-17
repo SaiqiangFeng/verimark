@@ -183,7 +183,11 @@ function inspectXmpText(xmp: string, result: ImageForensicResult): void {
 
   if (/c2pa|contentcredentials|jumbf/i.test(xmp)) {
     result.provenanceStatus = 'c2pa_found';
-    result.notes.push('XMP 中检测到 C2PA Content Credentials 内容凭证标记。');
+    result.c2paVerificationStage =
+      result.c2paVerificationStage === 'jumbf_box_detected_unverified'
+        ? 'jumbf_box_detected_unverified'
+        : 'metadata_declared_only';
+    result.notes.push('XMP 中检测到 C2PA Content Credentials 元数据声明（仅读取文本声明，尚未做密码学签名与可信根链验签）。');
   }
   const creatorTool = xmp.match(/<(?:xmp:CreatorTool|tiff:Software)>([^<]+)<\/(?:xmp:CreatorTool|tiff:Software)>/i);
   if (creatorTool) {
@@ -250,6 +254,7 @@ function inspectPng(bytes: Uint8Array, result: ImageForensicResult): void {
       }
     } else if (type === 'caBX') {
       result.provenanceStatus = 'c2pa_found';
+      result.c2paVerificationStage = 'jumbf_box_detected_unverified';
       const claimGen = extractC2paClaimGenerator(bytes.subarray(dataStart, dataEnd));
       if (claimGen) {
         result.c2paClaimGenerator = claimGen;
@@ -257,7 +262,7 @@ function inspectPng(bytes: Uint8Array, result: ImageForensicResult): void {
       }
       result.rawMetadata['caBX'] = `C2PA JUMBF box (${len} bytes)${claimGen ? ` · generator=${claimGen}` : ''}`;
       result.notes.push(
-        `PNG 中检测到 C2PA 内容凭证块（caBX${claimGen ? `，签发方：${claimGen}` : ''}；注：离线模式读取凭证声明元数据，未执行联网 CA 根证书链验签）。`
+        `PNG 中检测到 C2PA JUMBF 内容凭证块（caBX${claimGen ? `，声明签发工具：${claimGen}` : ''}；注意：当前仅完成容器与元数据提取，未执行密码学签名及受信任 CA 证书链验签）。`
       );
     } else if (type === 'eXIf') {
       const exifTags = parseTiffExif(bytes.subarray(dataStart, dataEnd));
@@ -343,8 +348,11 @@ function inspectJpeg(bytes: Uint8Array, result: ImageForensicResult): void {
       const probe = textDecoderLatin1.decode(segData.subarray(0, Math.min(64, segData.length)));
       if (/c2pa|jumb/i.test(probe)) {
         result.provenanceStatus = 'c2pa_found';
+        result.c2paVerificationStage = 'jumbf_box_detected_unverified';
         result.rawMetadata['APP11_C2PA'] = `JUMBF/C2PA box (${segData.length} bytes)`;
-        result.notes.push('JPEG APP11 中检测到 C2PA 内容凭证容器。');
+        result.notes.push(
+          'JPEG APP11 中检测到 C2PA JUMBF 内容凭证容器（注意：仅完成容器检测，未执行密码学签名及 CA 证书链验签）。'
+        );
       }
     }
 
@@ -363,7 +371,7 @@ function inspectJpeg(bytes: Uint8Array, result: ImageForensicResult): void {
   ) {
     result.provenanceStatus = 'ai_metadata_found';
     result.generator = result.software;
-    result.notes.push(`EXIF Software 字段标明由 AI 工具生成（${result.software}）。`);
+    result.notes.push(`EXIF Software 字段标明由 AI 工具生成（${result.software}；注意：元数据可被修改或剥离，仅作声明线索）。`);
   }
 }
 
@@ -402,6 +410,7 @@ export function inspectImageBytes(filePath: string, bytes: Uint8Array): ImageFor
     format,
     byteSize: bytes.byteLength,
     provenanceStatus: 'metadata_absent',
+    c2paVerificationStage: 'none',
     rawMetadata: {},
     notes: [],
   };

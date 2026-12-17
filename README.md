@@ -24,15 +24,15 @@
 
 ---
 
-## 融合的领域前沿方法与开放标准
+## 融合的领域前沿方法与安全治理标准
 
-VeriMark 不是提示词套壳，而是在轻量化架构内扎实落地多项事实核查与数字溯源标准（详见 [docs/SPEC-v0.1.md](docs/SPEC-v0.1.md)、[docs/SPEC-v0.2.md](docs/SPEC-v0.2.md)、[docs/SPEC-v0.3.md](docs/SPEC-v0.3.md) 与 [docs/PRINCIPLES.md](docs/PRINCIPLES.md)）：
+VeriMark 不是提示词套壳，而是在轻量化架构内扎实落地多项事实核查、数字溯源与工程安全标准（完整规范见 [docs/README.md](docs/README.md)、[docs/EVIDENCE-AND-RULES.md](docs/EVIDENCE-AND-RULES.md) 与 [docs/ARCHITECTURE-AND-SECURITY.md](docs/ARCHITECTURE-AND-SECURITY.md)）：
 
-1. **学术撤稿与真伪文献实时实查（Crossref / OpenAlex / arXiv）**：零 API Key 直连公开学术库，不仅揪出 AI 编造的假 DOI 与悬空引文 `[n]`，更主动解析 Crossref `update-to` / `is-retracted-by` 与 OpenAlex `is_retracted` 标记，对**已撤稿论文**直接抛出 `S4` 阻断级警报。
-2. **FActScore 启发式原子断言拆解与表格法务级验算**：按句粒度拆解文档的可核查断言（已实证 / 待核实 / 冲突高危 / 修辞豁免），并自动对表格合计行加总误差与**构成占比之和偏离 100%** 进行确定性硬核验。
+1. **学术撤稿与真伪文献实时实查（Crossref / OpenAlex / arXiv）**：零 API Key 直连公开学术库，不仅揪出 AI 编造的假 DOI 与悬空引文 `[n]`，更主动解析 Crossref `update-to` / `is-retracted-by` 与 OpenAlex `is_retracted` 标记，对**已撤稿论文**直接抛出 `S4` 阻断级警报；同时严格区分「已附出处待核验（`cited_unverified`）」「来源存在（`source_exists`）」与「来源支持原文（`source_supports`）」。
+2. **FActScore 启发式原子断言拆解与表格法务级验算**：按句粒度拆解文档的可核查断言（已核实 / 已附出处待核验 / 缺出处待核 / 冲突高危 / 修辞豁免），并自动对表格合计行加总误差与**构成占比之和偏离 100%** 进行确定性硬核验。
 3. **SIFT 四步事实核查框架**：每条离线/在线考据建议均结构化标注 SIFT 核查路径（`I · 查背景` / `F · 找佐证` / `T · 溯原典`），引导审阅者直达一手来源而非困在转述回声室。
-4. **IPTC `DigitalSourceType` 与 C2PA JUMBF 图片二进制取证**：直接解析 PNG `caBX` / `tEXt` / `iTXt`、JPEG EXIF 与 XMP 元数据，识别 `trainedAlgorithmicMedia`、`digitalCapture`、`c2pa` `claim_generator` 以及隐含的 AI 生成 Prompt。
-5. **W3C Web Annotation `TextQuoteSelector` 开放锚点**：每条标注同时携带标准 `exact` / `prefix` / `suffix` 选择器，确保跨版本、跨格式（Word / PDF / 网页 / JSON 账本）的稳定定位与互操作。
+4. **IPTC `DigitalSourceType` 与 C2PA JUMBF 二进制元数据提取**：直接解析 PNG `caBX` / `tEXt` / `iTXt`、JPEG EXIF 与 XMP 元数据，识别 `trainedAlgorithmicMedia`、`digitalCapture`、`c2pa` `claim_generator` 与生成 Prompt，并显式标明核验深度（当前仅做容器与元数据声明提取，未执行 CA 密码学验签）。
+5. **W3C Web Annotation 锚点与 P0 工程安全防护**：采用标准 `TextQuoteSelector` + 轻量 PROV-O 核验记录；联网抓取与核验全程启用手动逐跳防 SSRF 重定向校验、DNS 实解 IPv4/IPv6 内网拦截、流式响应体大小熔断、BYOK 密钥脱敏与 `.docx` 防压缩炸弹保护。
 
 ---
 
@@ -122,33 +122,37 @@ node packages/cli/dist/index.js inspect examples/sample-executive-deck/q4-exec-b
 
 ---
 
-## 仓库结构
+## 仓库结构与权威文档
 
 ```text
 verimark/
 ├── packages/
-│   ├── core/          # 纯 TS 内核（文体分流、S0-S4 信源、L1 占比/算术/引文、L2 撤稿/公开库验真、IPTC/C2PA 取证、DOCX/PDF 原生批注、W3C 锚点、SIFT）
-│   ├── cli/           # CLI 工具（inspect / studio / patch / self-check）、PDF 逐页解析与本地 Studio 服务
+│   ├── core/          # 纯 TS 内核（防 SSRF/ZIP 安全模块、单一裁决引擎、证据状态、L1/L2/L4 核验、IPTC/C2PA、DOCX/PDF 原生批注）
+│   ├── cli/           # CLI 工具（inspect / studio / patch / self-check）、Node DNS 安全校验、PDF 解析与本地 Studio 服务
 │   ├── web/           # Master Proof-Sheet 红笔手稿工作台 + 三套交互式 SVG 透视可视化
 │   └── extension/     # Chrome Manifest V3 网页原地红笔眉批浮层插件
-├── profiles/          # 7 套开放 JSON 审校模板（文章 / 作业 / 科研 / 高管汇报 / AIGC / 软件交付 / 自定义）
+├── profiles/          # 7 套与源码全量同步的开放 JSON 审校预设
 ├── examples/          # 开放演示样本（4 大真实审阅场景 + AIGC 多文档设定与图片取证样本）
-├── docs/
-│   ├── SPEC-v0.1.md   # V0.1 规格基准（SPEC-01 ~ SPEC-12）
-│   ├── SPEC-v0.2.md   # V0.2 真实场景与文档原生批注规格（SPEC-13 ~ SPEC-19）
-│   ├── SPEC-v0.3.md   # V0.3 领域前沿标准落地与可视化规格（SPEC-20 ~ SPEC-24）
-│   └── PRINCIPLES.md  # 七条诚实度与工程红线
+├── docs/              # 7 份精简高密度权威文档（索引见 docs/README.md）
+│   ├── README.md                    # 文档总目录与权威顺位
+│   ├── CHARTER-AND-PRD.md           # 产品总纲、Quick Review / Project Audit 边界与多维任务规划
+│   ├── EVIDENCE-AND-RULES.md        # 证据与来源状态标准、三态裁决定义与 C2PA 分级标准
+│   ├── ARCHITECTURE-AND-SECURITY.md # 系统架构、W3C/PROV-O 数据模型与 P0 安全机制
+│   ├── DESIGN-AND-VIZ.md            # Master Proof-Sheet 视觉规范与阶段 B 语言转译表
+│   ├── TRACEABILITY-AND-TESTS.md    # 需求→实现→测试追踪表与回归质量门禁
+│   ├── CHANGELOG-AND-LIMITATIONS.md # 版本变更记录、公开已知限制与路线图
+│   └── archive/                     # 历史版本规格归档（SPEC-v0.1 ~ SPEC-v0.3）
 ├── action.yml         # 可复用 GitHub Action 自动外骨骼巡检
 ├── .github/workflows/ # CI 测试、自身交付自检与 PR 眉批评论
-├── tests/             # Vitest 自动化测试套件
-└── .verimark/         # 本工具对自己仓库跑出的真实交付自检外骨骼包
+├── tests/             # Vitest 单元测试与安全/治理对抗回归套件
+└── .verimark/         # 本工具对自己仓库跑出的自身交付自检外骨骼包
 ```
 
 ---
 
 ## 本仓库自身交付自检（Dogfooding）
 
-根目录 [.verimark/](.verimark/) 由 `verimark self-check` 对本仓库自身实时运行生成，以 [docs/SPEC-v0.1.md](docs/SPEC-v0.1.md)、[docs/SPEC-v0.2.md](docs/SPEC-v0.2.md)、[docs/SPEC-v0.3.md](docs/SPEC-v0.3.md) 和 [docs/PRINCIPLES.md](docs/PRINCIPLES.md) 为权威基准，反向核验本 README 宣称的命令与代码实现映射，并透明披露当前能力边界（如扫描版图片型 PDF 暂未集成 OCR、C2PA 暂做元数据声明提取而非 CA 证书链密码学验签）：
+根目录 [.verimark/](.verimark/) 由 `verimark self-check` 实时运行生成，以 [docs/TRACEABILITY-AND-TESTS.md](docs/TRACEABILITY-AND-TESTS.md)、[docs/EVIDENCE-AND-RULES.md](docs/EVIDENCE-AND-RULES.md) 及历史归档 [docs/archive/SPEC-v0.1.md](docs/archive/SPEC-v0.1.md)、[docs/archive/SPEC-v0.2.md](docs/archive/SPEC-v0.2.md)、[docs/archive/SPEC-v0.3.md](docs/archive/SPEC-v0.3.md) 为基准，反向核验 README 命令与代码实现映射（注：`self-check` 仅检验仓库内部一致性，不替代后续 V0.5 真实世界盲测；完整能力限制见 [docs/CHANGELOG-AND-LIMITATIONS.md](docs/CHANGELOG-AND-LIMITATIONS.md)）：
 
 - [.verimark/audit-report.md](.verimark/audit-report.md)
 - [.verimark/effective-overrides.md](.verimark/effective-overrides.md)

@@ -1,5 +1,6 @@
-import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { strFromU8, strToU8, zipSync } from 'fflate';
 import { PDFDocument, PDFHexString, PDFName, PDFString } from 'pdf-lib';
+import { safeUnzipDocx } from './security.js';
 import type { AnnotationItem, ClaimStatus, InspectionReport } from './types.js';
 
 function decodeXmlEntities(xml: string): string {
@@ -46,7 +47,7 @@ export interface ParsedDocxResult {
  * arithmetic sum validator and cross-table checks operate natively on .docx files.
  */
 export function parseDocxBytes(bytes: Uint8Array): ParsedDocxResult {
-  const archive = unzipSync(bytes);
+  const archive = safeUnzipDocx(bytes);
   const docEntry = archive['word/document.xml'];
   if (!docEntry) {
     throw new Error('无效的 .docx 文件：缺少 word/document.xml。');
@@ -270,7 +271,7 @@ export function exportAnnotatedDocx(
   report: InspectionReport,
   targetFilePath?: string
 ): Uint8Array {
-  const archive = unzipSync(originalBytes);
+  const archive = safeUnzipDocx(originalBytes);
   const docEntry = archive['word/document.xml'];
   if (!docEntry) {
     throw new Error('无效的 .docx 文件：缺少 word/document.xml。');

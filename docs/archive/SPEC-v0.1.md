@@ -17,4 +17,4 @@
 | `SPEC-09` | 非破坏性外骨骼补丁 | 绝不自动覆盖原文件；支持挂载 4 类独立补丁（`note` / `evidence` / `risk` / `fix`），生成开放格式 `.verimark/` 配件包（`report.json`、`audit-report.md`、`patches/`、`effective-overrides.md`、`human-signoff.md`、离线 `report.html`）。 | `packages/core/src/exoskeleton.ts` |
 | `SPEC-10` | 交互式 Web 工作台 | 提供本地 Web 工作室，包含概览图表、文档风险热力条、4 种批注视觉模式切换（下划线 / 高亮徽章 / 边栏点 / 图片坐标针脚）、可展开证据与改写面板及外骨骼导出。 | `packages/web/` |
 | `SPEC-11` | Chrome 插件原型 | 提供可加载的 Manifest V3 浏览器插件原型，利用 Shadow DOM 对当前网页正文与图片注入实时标注和浮动索引抽屉。 | `packages/extension/` |
-| `SPEC-12` | 自身交付自检 | 提供 `verimark self-check` 命令，将本仓库 `README.md` 对照 `docs/SPEC-v0.1.md`、`docs/PRINCIPLES.md` 与源码/测试执行完整交付检查，产出公开 `.verimark/` 配件包。 | `packages/cli/src/index.ts`, `.verimark/` |
+| `SPEC-12` | 自身交付自检 | 提供 `verimark self-check` 命令，将本仓库 `README.md` 对照 `docs/archive/SPEC-v0.1.md`、`docs/PRINCIPLES.md` 与源码/测试执行完整交付检查，产出公开 `.verimark/` 配件包。 | `packages/cli/src/index.ts`, `.verimark/` |

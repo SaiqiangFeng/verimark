@@ -359,10 +359,15 @@ export function buildScholarSummary(params: {
   const blockerCount = annotations.filter((a) => a.severity === 'blocker').length;
   const conflictCount = annotations.filter((a) => a.status === 'conflict').length;
   const unverifiedCount = annotations.filter((a) => a.status === 'unverified').length;
-  const groundedCount = annotations.filter((a) => a.status === 'verified').length;
+  const citedUnverifiedCount = annotations.filter(
+    (a) => a.status === 'verified' && (a.sourceState === 'cited_unverified' || a.citationVerified === false)
+  ).length;
+  const groundedCount = annotations.filter(
+    (a) => a.status === 'verified' && a.sourceState !== 'cited_unverified' && a.citationVerified !== false
+  ).length;
   const totalSentences = docs.reduce((sum, d) => sum + d.sentences.length, 0);
   const verifiableClaims = Math.max(
-    groundedCount + unverifiedCount + conflictCount,
+    groundedCount + citedUnverifiedCount + unverifiedCount + conflictCount,
     Math.max(0, totalSentences - exemptedLiterarySentences)
   );
   const probeDisplayCount = Math.min(3, probingQuestions.length);
@@ -389,6 +394,7 @@ export function buildScholarSummary(params: {
       totalSentences,
       verifiableClaims,
       groundedClaims: groundedCount,
+      citedUnverifiedClaims: citedUnverifiedCount,
       unverifiedClaims: unverifiedCount,
       conflictClaims: conflictCount,
       rhetoricExempted: exemptedLiterarySentences,

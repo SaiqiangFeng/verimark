@@ -1,5 +1,7 @@
 import { buildResearchQueries } from './actions.js';
 import { buildTextAnchor, parseDocument, stableHash } from './parser.js';
+import { redactSecrets, validateByokBaseUrl } from './security.js';
+import { computeCountsAndVerdict } from './verdict.js';
 import type {
   AnnotationItem,
   ByokConfig,
@@ -9,17 +11,17 @@ import type {
   RewriteOption,
   Severity,
 } from './types.js';
-import { computeCountsAndVerdict } from './deterministic-engine.js';
 
 /**
  * Model-agnostic BYOK (Bring Your Own Key) semantic audit, deep-verification,
  * and safe-rewrite adapter.
  *
  * Security & Honesty invariants:
- * 1. API keys are passed in memory per request and NEVER persisted into reports or Git.
- * 2. Every semantic finding MUST match an exact substring in the target document;
+ * 1. API keys are passed in memory per request via HTTP headers and NEVER persisted into reports, URLs, or Git.
+ * 2. Custom base URLs are validated against SSRF private/reserved ranges (localhost permitted for Ollama only).
+ * 3. Every semantic finding MUST match an exact substring in the target document;
  *    unanchored / hallucinated LLM quotes are strictly rejected and counted.
- * 3. All LLM outputs are tagged `origin: 'byok_llm'` (AI推断·待人确认).
+ * 4. All LLM outputs are tagged `origin: 'byok_llm'` (AI推断·待人确认).
  */
 
 interface RawLlmFinding {
@@ -47,11 +49,16 @@ async function callProviderJson(
   systemPrompt: string,
   userPrompt: string
 ): Promise<string> {
+  const urlCheck = validateByokBaseUrl(config.provider, config.baseUrl);
+  if (!urlCheck.ok) {
+    throw new Error(urlCheck.error ?? '自定义模型接口地址未通过安全校验。');
+  }
+
   const temperature = config.temperature ?? 0.1;
 
   if (config.provider === 'gemini') {
     const base = (config.baseUrl ?? 'https://generativelanguage.googleapis.com/v1beta').replace(/\/$/, '');
-    const url = `${base}/models/${encodeURIComponent(config.model)}:generateContent?key=${encodeURIComponent(config.apiKey)}`;
+    const url = `${base}/models/${encodeURIComponent(config.model)}:generateContent`;
     const body: Record<string, unknown> = {
       systemInstruction: { parts: [{ text: systemPrompt }] },
       contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
@@ -66,11 +73,17 @@ async function callProviderJson(
     }
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': config.apiKey,
+      },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(30_000),
       body: JSON.stringify(body),
     });
     if (!res.ok) {
-      throw new Error(`Gemini API HTTP ${res.status}: ${(await res.text()).slice(0, 260)}`);
+      const errText = redactSecrets((await res.text()).slice(0, 260), [config.apiKey]);
+      throw new Error(`Gemini API HTTP ${res.status}: ${errText}`);
     }
     const json = (await res.json()) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
@@ -87,6 +100,8 @@ async function callProviderJson(
         'x-api-key': config.apiKey,
         'anthropic-version': '2023-06-01',
       },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(30_000),
       body: JSON.stringify({
         model: config.model,
         max_tokens: 2048,
@@ -96,7 +111,8 @@ async function callProviderJson(
       }),
     });
     if (!res.ok) {
-      throw new Error(`Anthropic API HTTP ${res.status}: ${(await res.text()).slice(0, 260)}`);
+      const errText = redactSecrets((await res.text()).slice(0, 260), [config.apiKey]);
+      throw new Error(`Anthropic API HTTP ${res.status}: ${errText}`);
     }
     const json = (await res.json()) as { content?: Array<{ text?: string }> };
     return json.content?.map((c) => c.text ?? '').join('\n') ?? '';
@@ -107,6 +123,8 @@ async function callProviderJson(
     const res = await fetch(`${base}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(45_000),
       body: JSON.stringify({
         model: config.model,
         stream: false,
@@ -119,7 +137,8 @@ async function callProviderJson(
       }),
     });
     if (!res.ok) {
-      throw new Error(`Ollama API HTTP ${res.status}: ${(await res.text()).slice(0, 260)}`);
+      const errText = redactSecrets((await res.text()).slice(0, 260), [config.apiKey]);
+      throw new Error(`Ollama API HTTP ${res.status}: ${errText}`);
     }
     const json = (await res.json()) as { message?: { content?: string } };
     return json.message?.content ?? '';
@@ -133,6 +152,8 @@ async function callProviderJson(
       'Content-Type': 'application/json',
       Authorization: `Bearer ${config.apiKey}`,
     },
+    redirect: 'manual',
+    signal: AbortSignal.timeout(30_000),
     body: JSON.stringify({
       model: config.model,
       temperature,
@@ -144,7 +165,8 @@ async function callProviderJson(
     }),
   });
   if (!res.ok) {
-    throw new Error(`OpenAI-compatible API HTTP ${res.status}: ${(await res.text()).slice(0, 260)}`);
+    const errText = redactSecrets((await res.text()).slice(0, 260), [config.apiKey]);
+    throw new Error(`OpenAI-compatible API HTTP ${res.status}: ${errText}`);
   }
   const json = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
   return json.choices?.[0]?.message?.content ?? '';

@@ -6,6 +6,7 @@ import { buildTextAnchor, parseDocument, stableHash } from './parser.js';
 import { detectProjectProfile, getProfile } from './profiles.js';
 import { buildScholarSummary, extractThinkingAndTemplateSignals } from './scholar-notes.js';
 import { classifyHostTier, evaluateDocumentSources, extractBibliography } from './source-provenance.js';
+import { computeCountsAndVerdict } from './verdict.js';
 import type {
   AnnotationItem,
   AuditMode,
@@ -418,27 +419,36 @@ function runSingleDocRules(
         if (!isDanglingNumeric) {
           const hostEval = firstUrl ? classifyHostTier(firstUrl) : undefined;
           const isLocallyVerified = hasLocalDocLink || hasPrimaryTag;
+          const sourceState = isLocallyVerified ? 'source_supports' : 'cited_unverified';
           out.push({
             id: makeAnnotationId(rVerified.id, doc.path, s.lineStart, s.text),
             ruleId: rVerified.id,
             title: isLocallyVerified
-              ? '已绑定出处 / 可追溯依据'
+              ? '已绑定本地/原典出处（可回溯）'
               : `已附出处·待核验（${hostEval ? hostEval.tier.slice(0, 2) : '外链/文献'}）`,
             marginNote: isLocallyVerified
               ? '✅ 已绑定本地/原典出处，可直接回溯'
-              : `📎 已附出处（待核验${hostEval ? ` · ${hostEval.domain}` : ''}）：可点「联网验真」实查真伪`,
+              : `📎 已附出处（尚未联网核验${hostEval ? ` · ${hostEval.domain}` : ''}）：请点「联网验真」核实来源`,
             status: 'verified',
             severity: 'info',
             category: 'citation',
             origin: 'deterministic',
             verificationLayer: 'L1_deterministic',
             sourceTier: hostEval?.tier ?? (isLocallyVerified ? 'S0_primary' : 'S1_reputable_secondary'),
+            sourceState,
+            verificationRecord: {
+              checkedAt: now,
+              method: 'deterministic_rule',
+              actor: 'verimark:deterministic',
+              state: sourceState,
+              note: isLocallyVerified ? '本地文件或权威原典闭环匹配' : '仅检测到引用形式，尚未联网核验来源真伪与支持关系',
+            },
             register,
             citationVerified: isLocallyVerified,
             anchor,
             explanation: isLocallyVerified
               ? `该陈述已附带明确本地/原典引用标记（${s.citations.slice(0, 2).join('、')}），支持直接回溯核验。`
-              : `该陈述已附带出处标记（${s.citations.slice(0, 2).join('、')}），但离线模式下尚未实查目标链接或学术库是否存在；请开启 L2 联网验真以防死链或 AI 编造文献。`,
+              : `该陈述已附带出处标记（${s.citations.slice(0, 2).join('、')}），但离线模式下尚未核验目标链接或文献是否真实存在、以及内容是否支持原句；请勿将「已附出处」等同于「已证实」。`,
             evidenceRefs: s.citations.map((c) => ({
               label: c,
               kind: /^https?:\/\//.test(c) ? 'url' : 'inline_citation',
@@ -1153,11 +1163,29 @@ function runCrossDocRules(
     'report.html',
   ]);
   if (rMissing) {
+    const resolveRelPosix = (fromFile: string, rel: string): string => {
+      const baseParts = fromFile.split('/').slice(0, -1);
+      const parts = rel.startsWith('/') ? [] : [...baseParts];
+      for (const seg of rel.split('/')) {
+        if (!seg || seg === '.') continue;
+        if (seg === '..') {
+          if (parts.length > 0) parts.pop();
+        } else {
+          parts.push(seg);
+        }
+      }
+      return parts.join('/');
+    };
+
     const missingDedup = new Set<string>();
     for (const d of parsedDocs) {
       for (const refObj of d.externalRefs) {
-        const cleanRef = refObj.ref.replace(/^\.\//, '').split('#')[0];
-        if (!cleanRef || cleanRef.startsWith('http')) continue;
+        const rawRef = refObj.ref.split('#')[0];
+        if (!rawRef || rawRef.startsWith('http')) continue;
+        const cleanRef = rawRef.startsWith('../') || rawRef.startsWith('./')
+          ? resolveRelPosix(d.path, rawRef)
+          : rawRef;
+        if (!cleanRef) continue;
         if (options.workspaceFiles && SELF_GENERATED_ARTIFACTS.has(cleanRef)) continue;
         // Check if ref matches any known document path, directory prefix, or basename
         const trimmedDir = cleanRef.replace(/\/$/, '');
@@ -1215,14 +1243,14 @@ function runCrossDocRules(
   // 4. Software Delivery Self-Check (SPEC-XX traceability & README command/path verification)
   const rCode = isRuleEnabled(rules, 'rule:claim-vs-code-check');
   if (rCode) {
-    const specDocs = parsedDocs.filter((d) => /spec/i.test(d.path));
+    const specDocs = parsedDocs.filter((d) => /spec|traceability/i.test(d.path));
     const readmeDoc = parsedDocs.find((d) => /readme\.md$/i.test(d.path));
     const workspaceSet = new Set(options.workspaceFiles ?? []);
 
     for (const specDoc of specDocs) {
       for (const row of specDoc.tableRows) {
-        if (!row.key || !/^SPEC-\d+$/i.test(row.key)) continue;
-        // Extract expected implementation paths strictly from the final column ("预期实现载体")
+        if (!row.key || !/^(?:SPEC-\d+|V04-[A-Z]\d{2})$/i.test(row.key)) continue;
+        // Extract expected implementation/test paths from the final column ("预期实现与测试载体")
         const implColumn = row.cells[row.cells.length - 1] ?? '';
         const expectedPaths =
           implColumn.match(/`?([a-zA-Z0-9_./-]+\.(?:json|ts|js|md|html|yml|yaml)|packages\/[a-zA-Z0-9_/-]+\/?|profiles\/|\.verimark\/)`?/g) ??
@@ -1341,48 +1369,7 @@ function runCrossDocRules(
   return { annotations, missingRefs };
 }
 
-export function computeCountsAndVerdict(annotations: AnnotationItem[]): {
-  counts: ReportCounts;
-  verdict: OverallVerdict;
-  verdictSummary: string;
-} {
-  const counts: ReportCounts = {
-    verified: 0,
-    unverified: 0,
-    conflict: 0,
-    inference: 0,
-    unknown: 0,
-    total: annotations.length,
-    blockers: 0,
-    high: 0,
-    medium: 0,
-    info: 0,
-  };
-
-  for (const a of annotations) {
-    counts[a.status]++;
-    if (a.humanDecision?.action === 'ignored' || a.humanDecision?.action === 'verified_by_human') {
-      continue;
-    }
-    if (a.severity === 'blocker') counts.blockers++;
-    else if (a.severity === 'high') counts.high++;
-    else if (a.severity === 'medium') counts.medium++;
-    else counts.info++;
-  }
-
-  let verdict: OverallVerdict = 'PASS';
-  let verdictSummary = '在当前已覆盖检查范围内未发现阻断性冲突或未核高危项。';
-
-  if (counts.blockers > 0) {
-    verdict = 'FAIL';
-    verdictSummary = `检出 ${counts.blockers} 项阻断级冲突/硬伤（共 ${counts.conflict} 处冲突、${counts.unverified} 处缺出处）。建议修复或挂载非破坏性外骨骼补丁后再交付。`;
-  } else if (counts.conflict > 0 || counts.unverified > 0 || counts.unknown > 0 || counts.high > 0) {
-    verdict = 'NEEDS_HUMAN';
-    verdictSummary = `未触发硬阻断，但存在 ${counts.unverified} 处缺出处待核、${counts.conflict} 处冲突/夸大、${counts.inference} 处推断语态及 ${counts.unknown} 处来源未明/盲区，需人工复核或挂载说明补丁。`;
-  }
-
-  return { counts, verdict, verdictSummary };
-}
+export { computeCountsAndVerdict };
 
 /**
  * Main streaming inspection entry point (deterministic layer + image forensics +
@@ -1447,11 +1434,11 @@ export async function* inspectDocumentsStream(
           : 'verified';
       const title =
         forensic.provenanceStatus === 'ai_metadata_found'
-          ? `图片实证 AI 生成元数据（${forensic.generator ?? 'AI Tool'}）`
+          ? `图片检出 AI 生成元数据声明（${forensic.generator ?? 'AI Tool'}）`
           : forensic.provenanceStatus === 'c2pa_found'
-            ? '图片检出 C2PA 内容凭证'
+            ? '图片检出 C2PA 元数据容器（未做密码学验签）'
             : forensic.provenanceStatus === 'camera_exif_found'
-              ? `图片检出相机 EXIF（${[forensic.cameraMake, forensic.cameraModel].filter(Boolean).join(' ')}）`
+              ? `图片检出相机 EXIF 线索（${[forensic.cameraMake, forensic.cameraModel].filter(Boolean).join(' ')}）`
               : '图片元数据缺失（来源待人工认领）';
 
       const quote =
@@ -1464,17 +1451,25 @@ export async function* inspectDocumentsStream(
         title,
         marginNote:
           forensic.provenanceStatus === 'ai_metadata_found'
-            ? `🖼️ 实证 AI 生图参数（${forensic.generator ?? 'AI'}）`
+            ? `🖼️ 检出 AI 生图元数据声明（${forensic.generator ?? 'AI'}）`
             : forensic.provenanceStatus === 'camera_exif_found'
-              ? `📷 实证相机 EXIF（${[forensic.cameraMake, forensic.cameraModel].filter(Boolean).join(' ')}）`
+              ? `📷 检出相机 EXIF 线索（${[forensic.cameraMake, forensic.cameraModel].filter(Boolean).join(' ')}）`
               : forensic.provenanceStatus === 'c2pa_found'
-                ? '🛡️ 检出 C2PA 内容凭证'
+                ? '🛡️ 检出 C2PA 容器声明（未执行 CA 密码学验签）'
                 : '❔ 图片元数据已清空（诚实标为来源未明）',
         status,
         severity: forensic.provenanceStatus === 'metadata_absent' ? 'medium' : 'info',
         category: 'provenance',
         origin: 'image_metadata',
         verificationLayer: 'L1_deterministic',
+        sourceState: forensic.provenanceStatus === 'metadata_absent' ? 'unreachable' : 'source_exists',
+        verificationRecord: {
+          checkedAt: now,
+          method: 'binary_metadata',
+          actor: 'verimark:image-forensics',
+          state: forensic.provenanceStatus === 'metadata_absent' ? 'unreachable' : 'source_exists',
+          note: forensic.c2paVerificationStage ? `c2paStage=${forensic.c2paVerificationStage}` : undefined,
+        },
         citationVerified: forensic.provenanceStatus !== 'metadata_absent',
         anchor: {
           anchorId: `anc_${stableHash(`img_meta:${imgDoc.path}`)}`,
@@ -1575,7 +1570,7 @@ export async function* inspectDocumentsStream(
     `L1 离线确定性核验：文体模态分流（${genreResult.genreLabel}${genreResult.rhetoricExemptionActive ? ' · 文学修辞已豁免' : ''}）、信源层级初评（S0–S4）、引文闭环、算术/占比/分母自洽与文内矛盾检查（覆盖 ${parsedDocs.filter((d) => d.kind !== 'image').length} 份文本文档）`,
   ];
   if (imageForensics.length > 0) {
-    checkedScopes.push(`图片二进制元数据取证（PNG/EXIF/XMP/IPTC/C2PA，覆盖 ${imageForensics.length} 张图片）`);
+    checkedScopes.push(`图片二进制元数据读取（PNG/EXIF/XMP/IPTC/C2PA 声明提取，覆盖 ${imageForensics.length} 张图片；未做 CA 密码学验签）`);
   }
   if (hasBaselineDocs || (options.customRedlines?.length ?? 0) > 0) {
     checkedScopes.push('高权威基准红线/黑名单反向回扫与跨文档一致性比对');
@@ -1589,7 +1584,7 @@ export async function* inspectDocumentsStream(
     uncheckedBlindSpots.push('未配置 BYOK 大模型 API：未执行 L4 深层语义逻辑核查、隐性语境冲突推理与反方压力测试。');
   }
   if (imageForensics.length > 0) {
-    uncheckedBlindSpots.push('图片仅完成二进制头/元数据取证，未执行像素级视觉语义审图（如人物长相一致性、构图穿帮）。');
+    uncheckedBlindSpots.push('图片仅完成二进制头/元数据声明提取，未执行 C2PA CA 证书链密码学验签与像素级视觉语义审图。');
   }
   if (!hasBaselineDocs) {
     uncheckedBlindSpots.push('未附带对照基准文档（如任务书/母本/原典），本次仅基于单文档自洽、信源层级与证据完整度进行审查。');
@@ -1611,8 +1606,8 @@ export async function* inspectDocumentsStream(
   const primaryParsed = parsedDocs.find((p) => p.path === primaryInput?.path);
 
   let report: InspectionReport = {
-    schemaVersion: '0.3.0',
-    toolVersion: '0.3.0',
+    schemaVersion: '0.4.0',
+    toolVersion: '0.4.0',
     reportId: `rep_${stableHash(`${now}:${documents.map((d) => d.path).join('|')}`)}`,
     generatedAt: now,
     mode: options.mode,

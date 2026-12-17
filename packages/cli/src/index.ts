@@ -5,6 +5,7 @@ import {
   createPatchFromAnnotation,
   enrichReportWithByok,
   inspectDocuments,
+  runLiveSourceVerification,
   type AuditMode,
   type ByokConfig,
   type ByokProvider,
@@ -20,19 +21,20 @@ import {
   writeAnnotatedCopy,
   writeExoskeletonPackage,
 } from './fs-loader.js';
+import { nodeResolveHostIps } from './net-security.js';
 import { startStudioServer } from './server.js';
 
 const KNOWN_COMMANDS = ['inspect', 'studio', 'patch', 'self-check'];
 
 function printHelp(): void {
   console.log(`
-VeriMark v0.3.0 — 非破坏性文档真实性审校、红笔眉批与外骨骼交付工具
+VeriMark v0.4.0 — 非破坏性文档真实性审校、红笔眉批与外骨骼交付工具
 
 用法:
   verimark inspect <文件或目录> [选项]    检查文档/网页/Word(.docx)/PDF/图片/项目包并导出 .verimark/
   verimark studio [--port 4173]           启动本地交互式审校工作台（Lite / Full 双模式）
   verimark patch <list|add> [选项]        查看或向 .verimark/ 挂载非破坏性外骨骼补丁
-  verimark self-check [--out .verimark]   以本仓库 SPEC 与 PRINCIPLES 为基准执行自身交付自检
+  verimark self-check [--out .verimark]   以本仓库权威追踪规范与历史规格基准执行自身交付自检
 
 inspect 常用选项:
   --mode <lite|full>          审查模式（默认：单文件 lite，目录/带基准 full）
@@ -134,14 +136,15 @@ function printSummary(report: InspectionReport, outDir: string, annotatedCopies:
         : '⚠️  NEEDS_HUMAN';
 
   console.log('');
-  console.log(`VeriMark v0.3 审校完成 · ${badge}`);
+  console.log(`VeriMark v0.4 审校完成 · ${badge}`);
   console.log(
     `模式: ${report.mode.toUpperCase()} | 模板: ${report.profile.name} (${report.profile.id}) | 体裁: ${report.scholarSummary.genreLabel}${report.scholarSummary.rhetoricExemptionActive ? ' (文学修辞已豁免)' : ''}`
   );
   console.log(`30秒总评: ${report.scholarSummary.oneLineVerdict}`);
   console.log(`信源态势: ${report.scholarSummary.echoChamberNote}`);
+  const citedPending = report.counts.citedUnverified ?? 0;
   console.log(
-    `五类统计: 已实证/已附出处 ${report.counts.verified} | 缺出处 ${report.counts.unverified} | 冲突高危 ${report.counts.conflict} | 推断/信号 ${report.counts.inference} | 未明/盲区 ${report.counts.unknown}`
+    `五类统计: 已核实 ${Math.max(0, report.counts.verified - citedPending)} | 已附出处待核验 ${citedPending} | 缺出处 ${report.counts.unverified} | 冲突高危 ${report.counts.conflict} | 推断/信号 ${report.counts.inference} | 未明/盲区 ${report.counts.unknown}`
   );
   if (report.imageForensics.length > 0) {
     console.log(`图片取证: 共检查 ${report.imageForensics.length} 张图片`);
@@ -212,12 +215,18 @@ async function cmdInspect(args: string[]): Promise<void> {
     mode,
     profileId: (single.profile as ProfileId | 'auto' | undefined) ?? 'auto',
     genre: (single.genre as DocumentGenre | 'auto' | undefined) ?? 'auto',
-    verifyLive: bools.has('verify-live'),
+    verifyLive: false,
     disabledRuleIds: multi.disable ?? [],
     customRedlines: multi.redline ?? [],
     existingPatches,
     workspaceFiles: isDir ? walkWorkspacePaths(path.resolve(target)) : undefined,
   });
+
+  if (bools.has('verify-live')) {
+    report = await runLiveSourceVerification(report, documents, {
+      resolveHostIps: nodeResolveHostIps,
+    });
+  }
 
   if (bools.has('byok')) {
     const byok = resolveEnvByok();
@@ -248,12 +257,19 @@ async function cmdSelfCheck(args: string[]): Promise<void> {
   const outDir = path.resolve(single.out ?? path.join(cwd, '.verimark'));
 
   const readmePath = path.join(cwd, 'README.md');
-  const specV1Path = path.join(cwd, 'docs/SPEC-v0.1.md');
-  const specV2Path = path.join(cwd, 'docs/SPEC-v0.2.md');
-  const specV3Path = path.join(cwd, 'docs/SPEC-v0.3.md');
-  const principlesPath = path.join(cwd, 'docs/PRINCIPLES.md');
+  const baselineCandidates = [
+    path.join(cwd, 'docs/TRACEABILITY-AND-TESTS.md'),
+    path.join(cwd, 'docs/EVIDENCE-AND-RULES.md'),
+    path.join(cwd, 'docs/archive/SPEC-v0.1.md'),
+    path.join(cwd, 'docs/archive/SPEC-v0.2.md'),
+    path.join(cwd, 'docs/archive/SPEC-v0.3.md'),
+    path.join(cwd, 'docs/SPEC-v0.1.md'),
+    path.join(cwd, 'docs/SPEC-v0.2.md'),
+    path.join(cwd, 'docs/SPEC-v0.3.md'),
+    path.join(cwd, 'docs/PRINCIPLES.md'),
+  ];
 
-  const baselines = [specV1Path, specV2Path, specV3Path, principlesPath].filter((p) => fs.existsSync(p));
+  const baselines = baselineCandidates.filter((p) => fs.existsSync(p));
   if (!fs.existsSync(readmePath)) {
     console.error(`错误：在 ${cwd} 中未找到 README.md，无法执行自身交付检查。`);
     process.exit(1);
@@ -265,11 +281,17 @@ async function cmdSelfCheck(args: string[]): Promise<void> {
   let report = await inspectDocuments(documents, {
     mode: 'full',
     profileId: 'software-delivery',
-    verifyLive: bools.has('verify-live'),
+    verifyLive: false,
     existingPatches,
     workspaceFiles: walkWorkspacePaths(cwd),
     knownCommands: KNOWN_COMMANDS,
   });
+
+  if (bools.has('verify-live')) {
+    report = await runLiveSourceVerification(report, documents, {
+      resolveHostIps: nodeResolveHostIps,
+    });
+  }
 
   if (bools.has('byok')) {
     const byok = resolveEnvByok();

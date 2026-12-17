@@ -14,7 +14,6 @@ import {
   extractReadableTextFromHtml,
   inspectDocuments,
   inspectDocumentsStream,
-  isSafePublicUrl,
   listProfiles,
   parseDocxBytes,
   renderAnnotatedMarkdown,
@@ -25,6 +24,7 @@ import {
   runDeepVerifyWithByok,
   runLiveSourceVerification,
   runSafeRewriteWithByok,
+  safeFetchPublic,
   type AnnotationItem,
   type AuditMode,
   type ByokConfig,
@@ -38,6 +38,7 @@ import {
   type RewriteOption,
 } from '@verimark/core';
 import { loadTargetDocuments, walkWorkspacePaths } from './fs-loader.js';
+import { nodeResolveHostIps } from './net-security.js';
 import { parsePdfBytes } from './pdf-reader.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -114,7 +115,15 @@ function loadSelfCheckDocs(): {
   workspaceFiles: string[];
   knownCommands: string[];
 } {
-  const candidates = ['README.md', 'docs/SPEC-v0.1.md', 'docs/SPEC-v0.2.md', 'docs/SPEC-v0.3.md', 'docs/PRINCIPLES.md'];
+  const candidates = [
+    'README.md',
+    'docs/TRACEABILITY-AND-TESTS.md',
+    'docs/EVIDENCE-AND-RULES.md',
+    'docs/archive/SPEC-v0.1.md',
+    'docs/archive/SPEC-v0.2.md',
+    'docs/archive/SPEC-v0.3.md',
+    'docs/PRINCIPLES.md',
+  ];
   const documents: Array<Record<string, unknown>> = [];
   for (const rel of candidates) {
     const full = path.join(REPO_ROOT, rel);
@@ -167,7 +176,7 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
       }
 
       if (req.method === 'GET' && reqUrl.pathname === '/api/health') {
-        sendJson(res, 200, { ok: true, version: '0.3.0' });
+        sendJson(res, 200, { ok: true, version: '0.4.0' });
         return;
       }
 
@@ -221,7 +230,7 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
           {
             id: 'self-check',
             name: 'VeriMark 仓库交付自检（Dogfooding）',
-            description: '对照 SPEC-v0.1 / v0.2 / v0.3 与 PRINCIPLES.md 反向核验 README 与源码落地',
+            description: '对照权威追踪规范与历史规格基准反向核验 README 与源码落地',
             mode: 'full',
             profileId: 'software-delivery',
             ...loadSelfCheckDocs(),
@@ -275,19 +284,26 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
       if (req.method === 'POST' && reqUrl.pathname === '/api/fetch-url') {
         const body = await readJsonBody(req);
         const rawUrl = String(body.url ?? '').trim();
-        if (!isSafePublicUrl(rawUrl)) {
-          sendJson(res, 400, { error: '仅允许抓取公开 http(s) 网页地址（已拦截内网与本地地址）。' });
-          return;
-        }
-        const fetched = await fetch(rawUrl, {
-          headers: { 'User-Agent': 'VeriMark/0.2 (+https://github.com/SaiqiangFeng/verimark)' },
-          signal: AbortSignal.timeout(12000),
+        const fetched = await safeFetchPublic(rawUrl, {
+          timeoutMs: 12_000,
+          maxRedirects: 4,
+          maxResponseBytes: 2_000_000,
+          resolveHostIps: nodeResolveHostIps,
         });
-        if (!fetched.ok) {
-          sendJson(res, 502, { error: `抓取失败：HTTP ${fetched.status}` });
+        if (fetched.blockedReason) {
+          sendJson(res, 400, {
+            error: fetched.error ?? '仅允许抓取公开 http(s) 网页地址（已拦截内网、保留 IP 或危险跳转）。',
+            blockedReason: fetched.blockedReason,
+          });
           return;
         }
-        const html = await fetched.text();
+        if (!fetched.ok) {
+          sendJson(res, 502, {
+            error: fetched.error ?? `抓取失败：HTTP ${fetched.status}`,
+          });
+          return;
+        }
+        const html = fetched.text;
         const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
         const authorMatch =
           html.match(/<meta[^>]+name=["']author["'][^>]+content=["']([^"']{1,80})["']/i) ??
@@ -296,11 +312,12 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
         const pubMatch = html.match(/<meta[^>]+property=["']article:published_time["'][^>]+content=["']([^"']{4,40})["']/i);
         const readable = extractReadableTextFromHtml(html);
         sendJson(res, 200, {
-          url: rawUrl,
-          title: titleMatch?.[1]?.trim() || rawUrl,
+          url: fetched.finalUrl,
+          title: titleMatch?.[1]?.trim() || fetched.finalUrl,
           author: authorMatch?.[1]?.trim(),
           platform: siteMatch?.[1]?.trim(),
           publishedAt: pubMatch?.[1]?.trim(),
+          truncated: fetched.truncated ?? false,
           content: readable.slice(0, 80000),
         });
         return;
@@ -314,7 +331,7 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
           profileId: (body.profileId as ProfileId | 'auto') ?? 'auto',
           genre: (body.genre as DocumentGenre | 'auto') ?? 'auto',
           disableLiteraryExemption: Boolean(body.disableLiteraryExemption),
-          verifyLive: Boolean(body.verifyLive),
+          verifyLive: false,
           disabledRuleIds: (body.disabledRuleIds as string[]) ?? [],
           customRedlines: (body.customRedlines as string[]) ?? [],
           customLlmInstruction: typeof body.customLlmInstruction === 'string' ? body.customLlmInstruction : undefined,
@@ -345,6 +362,18 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
           step = await gen.next();
         }
         finalReport = step.value;
+
+        if (Boolean(body.verifyLive)) {
+          sendEvent('stage_started', { type: 'stage_started', stage: 'live_verification', payload: {} });
+          finalReport = await runLiveSourceVerification(finalReport, docs, {
+            resolveHostIps: nodeResolveHostIps,
+          });
+          sendEvent('stage_completed', {
+            type: 'stage_completed',
+            stage: 'live_verification',
+            payload: { checked: finalReport.coverage.liveCheckedSources },
+          });
+        }
 
         if (opts.byok?.apiKey && opts.byok.model) {
           sendEvent('stage_started', { type: 'stage_started', stage: 'byok_semantic', payload: {} });
@@ -382,7 +411,7 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
           profileId: (body.profileId as ProfileId | 'auto') ?? 'auto',
           genre: (body.genre as DocumentGenre | 'auto') ?? 'auto',
           disableLiteraryExemption: Boolean(body.disableLiteraryExemption),
-          verifyLive: Boolean(body.verifyLive),
+          verifyLive: false,
           disabledRuleIds: (body.disabledRuleIds as string[]) ?? [],
           customRedlines: (body.customRedlines as string[]) ?? [],
           customLlmInstruction: typeof body.customLlmInstruction === 'string' ? body.customLlmInstruction : undefined,
@@ -392,6 +421,11 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
           knownCommands: (body.knownCommands as string[]) ?? undefined,
         };
         let report = await inspectDocuments(docs, opts);
+        if (Boolean(body.verifyLive)) {
+          report = await runLiveSourceVerification(report, docs, {
+            resolveHostIps: nodeResolveHostIps,
+          });
+        }
         if (opts.byok?.apiKey && opts.byok.model) {
           report = await enrichReportWithByok(report, docs, opts.byok, opts.customLlmInstruction);
         }
@@ -405,6 +439,7 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
         const docs = hydrateInputDocuments((body.documents as Array<Record<string, unknown>>) ?? []);
         const verified = await runLiveSourceVerification(report, docs, {
           maxChecks: typeof body.maxChecks === 'number' ? body.maxChecks : 10,
+          resolveHostIps: nodeResolveHostIps,
         });
         sendJson(res, 200, { report: verified });
         return;
