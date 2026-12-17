@@ -1,4 +1,56 @@
-import type { AnnotationItem, OverallVerdict, ReportCounts } from './types.js';
+import type { AnnotationItem, OverallVerdict, ReportCounts, ReviewActionSummary } from './types.js';
+
+/**
+ * Returns true when a human reviewer has explicitly closed this finding
+ * (verified, accepted risk, intentional style, or ignored).
+ */
+export function isHumanResolved(a: AnnotationItem): boolean {
+  const act = a.humanDecision?.action;
+  return (
+    act === 'ignored' ||
+    act === 'verified_by_human' ||
+    act === 'accepted_risk' ||
+    act === 'intentional_style'
+  );
+}
+
+/**
+ * Computes progress counts for the Review Action Closure Board (Charter §4.3).
+ */
+export function computeActionProgress(annotations: AnnotationItem[]): ReviewActionSummary {
+  const actionable = annotations.filter((a) => a.status !== 'verified');
+  let pending = 0;
+  let verifiedByHuman = 0;
+  let patched = 0;
+  let acceptedRisk = 0;
+  let ignored = 0;
+  let resolvedTotal = 0;
+
+  for (const a of actionable) {
+    const act = a.humanDecision?.action;
+    const hasPatch = Boolean(a.patchId);
+    if (act === 'verified_by_human') verifiedByHuman++;
+    if (act === 'accepted_risk' || act === 'intentional_style') acceptedRisk++;
+    if (act === 'ignored') ignored++;
+    if (hasPatch) patched++;
+
+    if (isHumanResolved(a) || hasPatch) {
+      resolvedTotal++;
+    } else {
+      pending++;
+    }
+  }
+
+  return {
+    actionableTotal: actionable.length,
+    pending,
+    verifiedByHuman,
+    patched,
+    acceptedRisk,
+    ignored,
+    resolvedTotal,
+  };
+}
 
 /**
  * Single canonical verdict & count aggregation engine shared across L1 deterministic checks,
@@ -28,14 +80,24 @@ export function computeCountsAndVerdict(annotations: AnnotationItem[]): {
     info: 0,
   };
 
+  let unresolvedConflict = 0;
+  let unresolvedUnverified = 0;
+  let unresolvedUnknown = 0;
+  let resolvedByHumanCount = 0;
+
   for (const a of annotations) {
     counts[a.status]++;
     if (a.status === 'verified' && (a.sourceState === 'cited_unverified' || a.citationVerified === false)) {
       counts.citedUnverified = (counts.citedUnverified ?? 0) + 1;
     }
-    if (a.humanDecision?.action === 'ignored' || a.humanDecision?.action === 'verified_by_human') {
+    if (isHumanResolved(a)) {
+      resolvedByHumanCount++;
       continue;
     }
+    if (a.status === 'conflict') unresolvedConflict++;
+    else if (a.status === 'unverified') unresolvedUnverified++;
+    else if (a.status === 'unknown') unresolvedUnknown++;
+
     if (a.severity === 'blocker') counts.blockers++;
     else if (a.severity === 'high') counts.high++;
     else if (a.severity === 'medium') counts.medium++;
@@ -44,14 +106,16 @@ export function computeCountsAndVerdict(annotations: AnnotationItem[]): {
 
   let verdict: OverallVerdict = 'PASS';
   let verdictSummary =
-    '在本次已覆盖检查范围内未发现阻断性冲突或未核高危项（注意：PASS 仅代表当前覆盖范围无阻断，不代表全文获得绝对真实性认证）。';
+    resolvedByHumanCount > 0
+      ? `人工已处置/接受风险 ${resolvedByHumanCount} 项，当前已覆盖范围内无未处理阻断项或待核高危项（注意：PASS 仅代表已查范围无未决硬伤，不代表全文获得绝对真实性认证）。`
+      : '在本次已覆盖检查范围内未发现阻断性冲突或未核高危项（注意：PASS 仅代表当前覆盖范围无阻断，不代表全文获得绝对真实性认证）。';
 
   if (counts.blockers > 0) {
     verdict = 'FAIL';
-    verdictSummary = `检出 ${counts.blockers} 项阻断级冲突/硬伤（共 ${counts.conflict} 处冲突、${counts.unverified} 处缺出处）。建议修复或挂载非破坏性外骨骼补丁后再交付。`;
-  } else if (counts.conflict > 0 || counts.unverified > 0 || counts.unknown > 0 || counts.high > 0) {
+    verdictSummary = `检出 ${counts.blockers} 项阻断级严重问题（待处理冲突 ${unresolvedConflict} 处、缺出处 ${unresolvedUnverified} 处）。建议修复、接受风险说明或挂载外骨骼补丁后再交付。`;
+  } else if (unresolvedConflict > 0 || unresolvedUnverified > 0 || unresolvedUnknown > 0 || counts.high > 0) {
     verdict = 'NEEDS_HUMAN';
-    verdictSummary = `未触发硬阻断，但存在 ${counts.unverified} 处缺出处待核、${counts.conflict} 处冲突/夸大、${counts.inference} 处推断语态及 ${counts.unknown} 处来源未明/盲区，需人工复核或挂载说明补丁。`;
+    verdictSummary = `未触发阻断级硬伤，但仍有 ${unresolvedUnverified} 处缺出处待核、${unresolvedConflict} 处冲突/夸大、${counts.inference} 处写作提示及 ${unresolvedUnknown} 处无法判断/盲区，建议人工复核。`;
   }
 
   return { counts, verdict, verdictSummary };

@@ -1406,6 +1406,288 @@ button, input, select, textarea {
   animation: fadeSlide 0.18s ease both;
 }
 
+/* =========================================================================
+   V0.4 Stage B Components: 6-Task Bar, Upgrade Banner, Action Closure Board,
+   Collapsible Tech Details, and Multi-Document Comparison View
+   ========================================================================= */
+
+.workbench-stack {
+  background: var(--bg-sheet);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+
+.workbench-stack .workbench-ribbon {
+  border: none;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  box-shadow: none;
+}
+
+.task-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 14px;
+  border-top: 1px dashed var(--border);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  background: rgba(247, 243, 234, 0.72);
+}
+
+.task-bar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.task-bar-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  margin-right: 2px;
+}
+
+.task-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.task-pill:hover {
+  border-color: var(--prussian);
+  color: var(--prussian);
+}
+
+.task-pill.active {
+  background: var(--prussian-soft);
+  border-color: #93bac8;
+  color: var(--prussian);
+  font-weight: 600;
+}
+
+.task-pill .task-check {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* Gentle non-destructive upgrade banner when multiple docs are loaded in Quick Review */
+.upgrade-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  background: var(--prussian-soft);
+  border: 1px solid #b4ced9;
+  border-radius: var(--radius-md);
+  color: var(--prussian);
+  font-size: 12.5px;
+}
+
+/* Review Action Closure Board */
+.action-board {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+}
+
+.action-progress-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.action-meter {
+  width: 92px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bg-inset);
+  overflow: hidden;
+  display: inline-block;
+}
+
+.action-meter-fill {
+  height: 100%;
+  background: var(--verdigris);
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+.action-stat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+}
+
+.action-stat-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+}
+
+/* Cited-unverified distinct pill */
+.st-cited-pending {
+  background: var(--prussian-soft);
+  color: var(--prussian);
+}
+
+.st-accepted-risk {
+  background: #fdf3e1;
+  color: #8a4f06;
+  border: 1px solid #ecd2a4;
+}
+
+/* Evidence card structured Q&A rows */
+.card-section-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  margin: 8px 0 3px;
+  letter-spacing: 0.02em;
+}
+
+.source-state-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  color: var(--ink-secondary);
+}
+
+.source-state-pill.ss-ok { background: var(--verdigris-soft); border-color: #b7dec9; color: var(--verdigris); }
+.source-state-pill.ss-pending { background: var(--prussian-soft); border-color: #b4ced9; color: var(--prussian); }
+.source-state-pill.ss-warn { background: var(--ochre-soft); border-color: #f0dbb5; color: var(--ochre); }
+.source-state-pill.ss-danger { background: var(--vermilion-soft); border-color: #f3cbc7; color: var(--vermilion); }
+
+/* Collapsible Technical Verification Details (Charter §4.4 Progressive Disclosure) */
+.tech-details {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+.tech-details summary {
+  cursor: pointer;
+  user-select: none;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  list-style: none;
+}
+
+.tech-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.tech-details summary::before {
+  content: "▸ ";
+  display: inline-block;
+  margin-right: 2px;
+}
+
+.tech-details[open] summary::before {
+  content: "▾ ";
+}
+
+.tech-kv-list {
+  margin-top: 6px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  display: grid;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  word-break: break-all;
+}
+
+/* Multi-Document Comparison View (Project Audit) */
+.compare-list {
+  display: grid;
+  gap: 10px;
+  max-height: 66vh;
+  overflow: auto;
+  padding-right: 4px;
+}
+
+.compare-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-sheet);
+  padding: 11px 12px;
+}
+
+.compare-card.diverged {
+  border-left: 3px solid var(--vermilion);
+}
+
+.compare-card.aligned {
+  border-left: 3px solid var(--verdigris);
+}
+
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.compare-table th,
+.compare-table td {
+  text-align: left;
+  padding: 5px 7px;
+  border-top: 1px solid var(--hairline);
+  vertical-align: top;
+}
+
+.compare-table th {
+  font-size: 11px;
+  color: var(--ink-muted);
+  font-weight: 600;
+  border-top: none;
+}
+
+.compare-table tr.cmp-row {
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.compare-table tr.cmp-row:hover {
+  background: var(--bg-subtle);
+}
+
 @media (max-width: 860px) {
   .reader-canvas.style-scholar .doc-line {
     grid-template-columns: 30px 1fr;

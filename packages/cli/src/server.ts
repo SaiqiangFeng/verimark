@@ -15,6 +15,7 @@ import {
   inspectDocuments,
   inspectDocumentsStream,
   listProfiles,
+  listReviewTasks,
   parseDocxBytes,
   renderAnnotatedMarkdown,
   renderAuditReportMarkdown,
@@ -35,6 +36,7 @@ import {
   type InspectionReport,
   type PatchType,
   type ProfileId,
+  type ReviewTaskId,
   type RewriteOption,
 } from '@verimark/core';
 import { loadTargetDocuments, walkWorkspacePaths } from './fs-loader.js';
@@ -185,6 +187,11 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
         return;
       }
 
+      if (req.method === 'GET' && reqUrl.pathname === '/api/tasks') {
+        sendJson(res, 200, { tasks: listReviewTasks() });
+        return;
+      }
+
       if (req.method === 'GET' && reqUrl.pathname === '/api/samples') {
         const samples = [
           {
@@ -329,6 +336,7 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
         const opts: InspectionOptions = {
           mode: (body.mode as AuditMode) ?? 'lite',
           profileId: (body.profileId as ProfileId | 'auto') ?? 'auto',
+          tasks: Array.isArray(body.tasks) && body.tasks.length > 0 ? (body.tasks as ReviewTaskId[]) : undefined,
           genre: (body.genre as DocumentGenre | 'auto') ?? 'auto',
           disableLiteraryExemption: Boolean(body.disableLiteraryExemption),
           verifyLive: false,
@@ -393,7 +401,7 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
             sendEvent('warning', {
               type: 'warning',
               stage: 'byok_semantic',
-              payload: { message: `BYOK 语义审查调用失败（已保留离线确定性结果）：${String(err)}` },
+              payload: { message: `AI 辅助语义审查调用失败（已保留离线确定性结果）：${String(err)}` },
             });
           }
         }
@@ -409,6 +417,7 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
         const opts: InspectionOptions = {
           mode: (body.mode as AuditMode) ?? 'lite',
           profileId: (body.profileId as ProfileId | 'auto') ?? 'auto',
+          tasks: Array.isArray(body.tasks) && body.tasks.length > 0 ? (body.tasks as ReviewTaskId[]) : undefined,
           genre: (body.genre as DocumentGenre | 'auto') ?? 'auto',
           disableLiteraryExemption: Boolean(body.disableLiteraryExemption),
           verifyLive: false,

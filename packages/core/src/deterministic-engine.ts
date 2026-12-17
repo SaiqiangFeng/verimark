@@ -1,4 +1,5 @@
 import { buildDeterministicRewrites, buildResearchQueries } from './actions.js';
+import { buildCrossDocumentComparisons } from './comparison.js';
 import { classifySentenceRegister, detectDocumentGenre, type GenreDetectionResult } from './genre.js';
 import { inspectImageBytes } from './image-forensics.js';
 import { runLiveSourceVerification } from './live-verifier.js';
@@ -6,6 +7,7 @@ import { buildTextAnchor, parseDocument, stableHash } from './parser.js';
 import { detectProjectProfile, getProfile } from './profiles.js';
 import { buildScholarSummary, extractThinkingAndTemplateSignals } from './scholar-notes.js';
 import { classifyHostTier, evaluateDocumentSources, extractBibliography } from './source-provenance.js';
+import { recommendTasksForProfile, resolveRuleIdsForTasks } from './tasks.js';
 import { computeCountsAndVerdict } from './verdict.js';
 import type {
   AnnotationItem,
@@ -21,6 +23,7 @@ import type {
   ParsedDocument,
   ProfileId,
   ReportCounts,
+  ReviewTaskId,
   RuleDefinition,
   StreamEvent,
 } from './types.js';
@@ -78,15 +81,27 @@ function resolveActiveRules(
   const disabled = new Set(options.disabledRuleIds ?? []);
   const byId = new Map<string, RuleDefinition>();
 
+  const hasExplicitTasks = Boolean(options.tasks && options.tasks.length > 0);
+  const taskRuleIds = hasExplicitTasks ? resolveRuleIdsForTasks(options.tasks!) : null;
+
   for (const r of profile.rules) {
-    const modeAllowed =
-      options.mode === 'full' ||
-      r.minMode === 'lite' ||
-      (hasBaselineDocs && r.category === 'baseline');
-    byId.set(r.id, {
-      ...r,
-      enabled: modeAllowed && r.enabled && !disabled.has(r.id),
-    });
+    if (taskRuleIds) {
+      // Task-driven composition (Charter §2.2 & §6.1):
+      // Single-doc Quick Review is never artificially crippled; cross-doc rules naturally no-op on 1 doc.
+      byId.set(r.id, {
+        ...r,
+        enabled: taskRuleIds.has(r.id) && !disabled.has(r.id),
+      });
+    } else {
+      const modeAllowed =
+        options.mode === 'full' ||
+        r.minMode === 'lite' ||
+        (hasBaselineDocs && r.category === 'baseline');
+      byId.set(r.id, {
+        ...r,
+        enabled: modeAllowed && r.enabled && !disabled.has(r.id),
+      });
+    }
   }
 
   for (const custom of options.customRules ?? []) {
@@ -428,7 +443,7 @@ function runSingleDocRules(
               : `已附出处·待核验（${hostEval ? hostEval.tier.slice(0, 2) : '外链/文献'}）`,
             marginNote: isLocallyVerified
               ? '✅ 已绑定本地/原典出处，可直接回溯'
-              : `📎 已附出处（尚未联网核验${hostEval ? ` · ${hostEval.domain}` : ''}）：请点「联网验真」核实来源`,
+              : `📎 已附出处（尚未联网核验${hostEval ? ` · ${hostEval.domain}` : ''}）：请点「联网查证来源」核实来源`,
             status: 'verified',
             severity: 'info',
             category: 'citation',
@@ -1565,29 +1580,29 @@ export async function* inspectDocumentsStream(
 
   const { counts, verdict, verdictSummary } = computeCountsAndVerdict(deduped);
 
-  // Build honest, mandatory Coverage & Blindspot declaration
+  // Build honest, mandatory Coverage & Blindspot declaration (plain-language wording aligned with V0.4 UI)
   const checkedScopes: string[] = [
-    `L1 离线确定性核验：文体模态分流（${genreResult.genreLabel}${genreResult.rhetoricExemptionActive ? ' · 文学修辞已豁免' : ''}）、信源层级初评（S0–S4）、引文闭环、算术/占比/分母自洽与文内矛盾检查（覆盖 ${parsedDocs.filter((d) => d.kind !== 'image').length} 份文本文档）`,
+    `本地自动核算与规则检查：文体与修辞保护（${genreResult.genreLabel}${genreResult.rhetoricExemptionActive ? ' · 已保护文学修辞' : ''}）、来源可靠度初评、引文编号闭环、表格加总/占比与文内前后一致检查（共覆盖 ${parsedDocs.filter((d) => d.kind !== 'image').length} 份文本文档）`,
   ];
   if (imageForensics.length > 0) {
-    checkedScopes.push(`图片二进制元数据读取（PNG/EXIF/XMP/IPTC/C2PA 声明提取，覆盖 ${imageForensics.length} 张图片；未做 CA 密码学验签）`);
+    checkedScopes.push(`图片元数据读取（PNG/EXIF/XMP/IPTC/C2PA 容器声明提取，覆盖 ${imageForensics.length} 张图片；未执行 CA 证书密码学验签）`);
   }
   if (hasBaselineDocs || (options.customRedlines?.length ?? 0) > 0) {
-    checkedScopes.push('高权威基准红线/黑名单反向回扫与跨文档一致性比对');
+    checkedScopes.push('权威基准红线回扫与多文件口径一致性对照');
   }
 
   const uncheckedBlindSpots: string[] = [];
   if (!options.verifyLive && !options.byok?.enableWebGrounding) {
-    uncheckedBlindSpots.push('未开启 L2 免费公开库联网验真：文内 DOI/参考文献/URL 仅完成离线结构与域名初评，点击「联网验真」可零 API Key 实查 Crossref/OpenAlex/arXiv（含撤稿检测）与链接存活。');
+    uncheckedBlindSpots.push('尚未执行免费公开库联网查证：文内文献/DOI/网页链接仅完成离线结构与来源初评，点击「联网查证来源」即可免配置核查公开学术库（含撤稿检测）与链接存活。');
   }
   if (!options.byok?.apiKey) {
-    uncheckedBlindSpots.push('未配置 BYOK 大模型 API：未执行 L4 深层语义逻辑核查、隐性语境冲突推理与反方压力测试。');
+    uncheckedBlindSpots.push('未连接可选 AI 辅助模型：未执行深层语义交叉推理与隐性语境压力测试（可在右上角「AI 辅助设置」按需开启）。');
   }
   if (imageForensics.length > 0) {
-    uncheckedBlindSpots.push('图片仅完成二进制头/元数据声明提取，未执行 C2PA CA 证书链密码学验签与像素级视觉语义审图。');
+    uncheckedBlindSpots.push('图片仅完成元数据声明提取，未执行 C2PA CA 证书链密码学验签与像素级画面语义审图。');
   }
   if (!hasBaselineDocs) {
-    uncheckedBlindSpots.push('未附带对照基准文档（如任务书/母本/原典），本次仅基于单文档自洽、信源层级与证据完整度进行审查。');
+    uncheckedBlindSpots.push('未附带对照基准文件（如立项母本/规范原典），本次仅基于当前材料内部自洽与来源完整度进行审校。');
   }
   if (missingRefs.length > 0) {
     uncheckedBlindSpots.push(
@@ -1605,12 +1620,23 @@ export async function* inspectDocumentsStream(
     documents[0];
   const primaryParsed = parsedDocs.find((p) => p.path === primaryInput?.path);
 
+  const activeTasks: ReviewTaskId[] =
+    options.tasks && options.tasks.length > 0
+      ? [...new Set(options.tasks)]
+      : recommendTasksForProfile(resolvedProfileId, {
+          hasMultipleDocs: documents.length > 1,
+          hasImages: imageDocs.length > 0,
+        });
+  const crossDocComparisons = buildCrossDocumentComparisons(sortedDocs, deduped);
+
   let report: InspectionReport = {
     schemaVersion: '0.4.0',
     toolVersion: '0.4.0',
     reportId: `rep_${stableHash(`${now}:${documents.map((d) => d.path).join('|')}`)}`,
     generatedAt: now,
     mode: options.mode,
+    workflow: options.mode === 'full' ? 'project_audit' : 'quick_review',
+    activeTasks,
     profile: {
       id: resolvedProfileId,
       name: profileObj.name,
@@ -1622,6 +1648,7 @@ export async function* inspectDocumentsStream(
     counts,
     scholarSummary,
     sourceEvaluations,
+    crossDocComparisons,
     primaryDocument: primaryInput
       ? {
           path: primaryInput.path,

@@ -13,6 +13,7 @@ import {
   type InspectionReport,
   type PatchType,
   type ProfileId,
+  type ReviewTaskId,
 } from '@verimark/core';
 import {
   loadExistingPatches,
@@ -28,27 +29,28 @@ const KNOWN_COMMANDS = ['inspect', 'studio', 'patch', 'self-check'];
 
 function printHelp(): void {
   console.log(`
-VeriMark v0.4.0 — 非破坏性文档真实性审校、红笔眉批与外骨骼交付工具
+VeriMark v0.4.0 — 让每一份重要材料，都经得起认真审阅（非破坏性审校与外骨骼交付工具）
 
 用法:
-  verimark inspect <文件或目录> [选项]    检查文档/网页/Word(.docx)/PDF/图片/项目包并导出 .verimark/
-  verimark studio [--port 4173]           启动本地交互式审校工作台（Lite / Full 双模式）
+  verimark inspect <文件或目录> [选项]    审校文档/网页/Word(.docx)/PDF/图片/项目包并导出 .verimark/
+  verimark studio [--port 4173]           启动本地交互式审校工作台（单篇速审 / 项目审计）
   verimark patch <list|add> [选项]        查看或向 .verimark/ 挂载非破坏性外骨骼补丁
   verimark self-check [--out .verimark]   以本仓库权威追踪规范与历史规格基准执行自身交付自检
 
 inspect 常用选项:
-  --mode <lite|full>          审查模式（默认：单文件 lite，目录/带基准 full）
-  --profile <auto|id>         审查模板（auto / article-essay / academic-homework / research-dossier /
+  --mode <lite|full>          工作流模式（lite=单篇速审，full=项目审计；默认单文件 lite，目录/带基准 full）
+  --tasks <t1,t2,...>         按审查任务自由组合规则（fact_check,data_check,source_check,consistency_check,risk_review,delivery_review）
+  --profile <auto|id>         快捷场景预设（auto / article-essay / academic-homework / research-dossier /
                               executive-report / aigc-creative / software-delivery / custom）
   --genre <auto|id>           指定文体（hard_fact_report / academic_paper / opinion_commentary /
                               literary_creative / technical_spec），控制文学修辞豁免
-  --verify-live               开启 L2 免费公开库联网验真（Crossref/OpenAlex/arXiv 含撤稿检测 + URL 存活）
+  --verify-live               开启免费公开库联网查证（Crossref/OpenAlex/arXiv 含撤稿检测 + URL 存活）
   --export-annotated          另存带原生批注副本（.verimark-annotated.docx / .pdf / .md），绝不改原件
   --baseline <路径>           附加高权威基准文件或目录（可多次指定）
   --redline <禁用词>          附加自定义红线禁用词（可多次指定）
   --disable <ruleId>          关闭指定检查规则（可多次指定）
   --out <目录>                外骨骼配件包输出目录（默认 .verimark）
-  --byok                      启用 BYOK 语义深度审查（从环境变量读取 API Key，绝不写入账本）
+  --byok                      启用自带大模型辅助深度审查（从环境变量读取 API Key，绝不写入账本）
 `);
 }
 
@@ -211,9 +213,17 @@ async function cmdInspect(args: string[]): Promise<void> {
   const outDir = path.resolve(single.out ?? path.join(baseDir, '.verimark'));
   const existingPatches = loadExistingPatches(outDir);
 
+  const tasks: ReviewTaskId[] | undefined = single.tasks
+    ? (single.tasks
+        .split(/[,，\s]+/)
+        .map((s) => s.trim())
+        .filter(Boolean) as ReviewTaskId[])
+    : undefined;
+
   let report = await inspectDocuments(documents, {
     mode,
     profileId: (single.profile as ProfileId | 'auto' | undefined) ?? 'auto',
+    tasks,
     genre: (single.genre as DocumentGenre | 'auto' | undefined) ?? 'auto',
     verifyLive: false,
     disabledRuleIds: multi.disable ?? [],

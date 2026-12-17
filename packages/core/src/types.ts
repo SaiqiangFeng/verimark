@@ -12,6 +12,25 @@
 
 export type AuditMode = 'lite' | 'full';
 
+/** User-facing workflow modes (Charter §6): Quick Review ("单篇速审") vs Project Audit ("项目审计"). */
+export type WorkflowMode = 'quick_review' | 'project_audit';
+
+/** Six orthogonal user-facing review tasks (Charter §2.2). */
+export type ReviewTaskId =
+  | 'fact_check'
+  | 'data_check'
+  | 'source_check'
+  | 'consistency_check'
+  | 'risk_review'
+  | 'delivery_review';
+
+export interface ReviewTaskDefinition {
+  id: ReviewTaskId;
+  label: string;
+  shortDesc: string;
+  ruleIds: string[];
+}
+
 export type OverallVerdict = 'PASS' | 'NEEDS_HUMAN' | 'FAIL';
 
 export type ClaimStatus =
@@ -175,7 +194,7 @@ export interface RewriteOption {
 }
 
 export interface HumanDecision {
-  action: 'confirmed_issue' | 'verified_by_human' | 'intentional_style' | 'ignored';
+  action: 'confirmed_issue' | 'verified_by_human' | 'accepted_risk' | 'intentional_style' | 'ignored';
   note?: string;
   decidedAt: string;
 }
@@ -444,6 +463,32 @@ export interface CoverageDeclaration {
   rejectedUnanchoredLlmFindings: number;
 }
 
+export interface ReviewActionSummary {
+  actionableTotal: number;
+  pending: number;
+  verifiedByHuman: number;
+  patched: number;
+  acceptedRisk: number;
+  ignored: number;
+  resolvedTotal: number;
+}
+
+export interface CrossDocumentComparisonItem {
+  id: string;
+  kind: 'table_metric' | 'baseline_redline' | 'asset_id';
+  topic: string;
+  status: 'diverged' | 'aligned';
+  summary: string;
+  targetAnnotationId?: string;
+  entries: Array<{
+    filePath: string;
+    tier: AuthorityTier;
+    line: number;
+    value: string;
+    excerpt: string;
+  }>;
+}
+
 export interface ReportCounts {
   verified: number;
   /** Subset of citation annotations that have an attached citation/URL NOT yet live-verified. */
@@ -465,6 +510,10 @@ export interface InspectionReport {
   reportId: string;
   generatedAt: string;
   mode: AuditMode;
+  /** User-facing workflow mode mapped cleanly from mode ('lite' => quick_review, 'full' => project_audit). */
+  workflow?: WorkflowMode;
+  /** Active user-facing review tasks governing this inspection run. */
+  activeTasks?: ReviewTaskId[];
   profile: {
     id: ProfileId;
     name: string;
@@ -476,6 +525,8 @@ export interface InspectionReport {
   counts: ReportCounts;
   scholarSummary: ScholarSummary;
   sourceEvaluations: SourceEvaluation[];
+  /** Multi-document comparison rows populated when 2+ text documents are audited together. */
+  crossDocComparisons?: CrossDocumentComparisonItem[];
   primaryDocument?: {
     path: string;
     kind: DocumentKind;
@@ -519,6 +570,8 @@ export interface ByokConfig {
 export interface InspectionOptions {
   mode: AuditMode;
   profileId?: ProfileId | 'auto';
+  /** Optional explicit user-facing review tasks; when set, rules are composed dynamically from these tasks. */
+  tasks?: ReviewTaskId[];
   /** Optional explicit document genre override; defaults to auto-detection. */
   genre?: DocumentGenre | 'auto';
   /** Disable literary/rhetoric exemption even for literary or commentary texts. */

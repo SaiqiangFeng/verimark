@@ -2,7 +2,7 @@
 
 | 文档编号 | 版本 | 更新日期 | 状态 | 权威层级 |
 |---|---|---|---|---|
-| `DOC-05` | `v0.4.0-stage-a` | 2026-12-17 | 生效中 | L5 · 验收与回归基准 |
+| `DOC-05` | `v0.4.0` | 2026-12-17 | 生效中 | L5 · 验收与回归基准 |
 
 本文件是 VeriMark 的权威需求追踪与测试规范，由 `verimark self-check` 实时扫描核验实现文件映射。状态仅依据实际代码与已执行测试结果填写，严禁提前勾选未验证项。
 
@@ -20,23 +20,31 @@
 | `V04-A06` | 整理 7 份精简高密度权威文档、归档历史 `SPEC-v0.1..v0.3` 并接入 `self-check` 需求追踪校验 | P0 | 已实现并测试 | `docs/README.md`, `docs/CHARTER-AND-PRD.md`, `docs/EVIDENCE-AND-RULES.md`, `docs/ARCHITECTURE-AND-SECURITY.md`, `docs/DESIGN-AND-VIZ.md`, `docs/TRACEABILITY-AND-TESTS.md`, `docs/CHANGELOG-AND-LIMITATIONS.md`, `docs/archive/SPEC-v0.1.md` |
 | `V04-A07` | 建立安全对抗与治理回归测试套件及未来真实世界盲测评估数据结构预留 | P0 | 已实现并测试 | `tests/core.test.ts`, `tests/security-and-governance.test.ts` |
 
+---
+
+## 二、V0.4 阶段 B（产品定位收敛、六大任务组合与人话交互）追踪表
+
+| 需求编号 | 需求目标 | 优先级 | 当前状态 | 预期实现与测试载体 |
+|---|---|---|---|---|
+| `V04-B01` | 6 项正交用户任务组合（核对事实 / 核对数据 / 核对来源 / 检查前后一致 / 发现潜在风险 / 检查交付完整），7 套 Profile 降级为快捷场景预设并保持既有 CLI/API 向后兼容 | P1 | 已实现并测试 | `packages/core/src/tasks.ts`, `packages/core/src/deterministic-engine.ts`, `packages/cli/src/server.ts`, `packages/cli/src/index.ts`, `tests/stage-b-workflow.test.ts` |
+| `V04-B02` | 单篇速审（`quick_review`）与项目审计（`project_audit`）独立工作流边界、单篇完整不残缺及多文件温和无损升级引导 | P1 | 已实现并测试 | `packages/core/src/types.ts`, `packages/core/src/deterministic-engine.ts`, `packages/web/src/app.ts`, `tests/stage-b-workflow.test.ts` |
+| `V04-B03` | 审阅行动闭环清单（待处理 / 人工已核实 / 已挂补丁 / 已接受风险 `accepted_risk`），与权威裁决引擎和签核单联动更新 | P1 | 已实现并测试 | `packages/core/src/verdict.ts`, `packages/core/src/exoskeleton.ts`, `packages/web/src/app.ts`, `tests/stage-b-workflow.test.ts` |
+| `V04-B04` | 多文件口径与基准差异对照视图（自动比对跨文件表格指标、资产编号与基准红线，支持点击跳转原文） | P1 | 已实现并测试 | `packages/core/src/comparison.ts`, `packages/core/src/deterministic-engine.ts`, `packages/web/src/app.ts`, `tests/stage-b-workflow.test.ts` |
+| `V04-B05` | 中学生可读默认中文界面（Web Studio + Chrome MV3 扩展同步）、四问题证据卡、仅附出处待核验分段展示与可折叠「查看技术核验明细」 | P1 | 已实现并测试 | `packages/web/src/app.ts`, `packages/web/src/styles.css`, `packages/extension/src/content.ts`, `packages/extension/popup.html`, `tests/stage-b-workflow.test.ts` |
+
 > 历史需求 `SPEC-01` ~ `SPEC-24` 继续完整保留于 [archive/SPEC-v0.1.md](archive/SPEC-v0.1.md)、[archive/SPEC-v0.2.md](archive/SPEC-v0.2.md) 与 [archive/SPEC-v0.3.md](archive/SPEC-v0.3.md)，并由 `verimark self-check` 自动回归核验向后兼容。
 
 ---
 
-## 二、V0.4 阶段 B 与 V0.5 待实施清单（明确未完成，不提前宣称）
+## 三、V0.5 明确预留项（未实施，绝不提前宣称）
 
 | 规划编号 | 目标 | 阶段 | 当前状态 |
 |---|---|---|---|
-| `PLAN-B01` | Quick Review（单篇速审）与 Project Audit（项目审计）界面工作流分离与无损切换引导 | V0.4 阶段 B | 待实施 |
-| `PLAN-B02` | 默认界面中学生可读中文转译与专家详情折叠区 | V0.4 阶段 B | 待实施 |
-| `PLAN-B03` | 6 项可组合多维任务入口（Task + Document Type + Rule Pack）与现有 7 模板降级为快捷预设 | V0.4 阶段 B | 待实施 |
-| `PLAN-B04` | 审阅行动闭环清单（待处理 / 已核实 / 已挂补丁 / 已接受风险）与多文件差异对比视图 | V0.4 阶段 B | 待实施 |
-| `PLAN-V05` | **VeriMark 真实世界盲测计划**（独立真实论文/汇报/史料/技术方案/全生命周期材料包 + 准确率/召回率/漏检率盲评） | V0.5 独立专项 | 预留阶段 |
+| `PLAN-V05` | **VeriMark 真实世界盲测计划**（独立真实论文/汇报/史料/技术方案/全生命周期材料包 + 准确率/召回率/漏检率盲评） | V0.5 独立专项 | 预留阶段（尚未执行） |
 
 ---
 
-## 三、回归与质量门禁策略
+## 四、回归与质量门禁策略
 
 1. **每次代码修改必须通过全量回归**：执行 `npm run build && npm test && npm run self-check`，不允许通过削弱既有测试断言来掩盖功能退化。
 2. **规则与安全修改必须成对提供正反样本**：每项安全拦截或核验规则改动须同时具备正常放行用例（Positive）与对抗拦截用例（Adversarial）。

@@ -238,9 +238,24 @@ export function renderHumanSignoffMarkdown(report: InspectionReport): string {
     lines.push('- [x] 当前无高危或阻断级待签核事项。');
   } else {
     for (const item of needsSignoff) {
-      const checked = item.humanDecision?.action === 'verified_by_human' || item.humanDecision?.action === 'ignored' ? 'x' : ' ';
+      const act = item.humanDecision?.action;
+      const checked =
+        act === 'verified_by_human' ||
+        act === 'accepted_risk' ||
+        act === 'intentional_style' ||
+        act === 'ignored'
+          ? 'x'
+          : ' ';
+      const decisionTag =
+        act === 'accepted_risk'
+          ? '（已接受风险）'
+          : act === 'verified_by_human'
+            ? '（人工已核实）'
+            : act === 'ignored'
+              ? '（已忽略）'
+              : '';
       lines.push(
-        `- [${checked}] **[\`${item.severity.toUpperCase()}\` · ${STATUS_LABELS[item.status]}]** \`${item.anchor.filePath}\` #L${item.anchor.lineStart} — ${item.title}`
+        `- [${checked}] **[\`${item.severity.toUpperCase()}\` · ${STATUS_LABELS[item.status]}]** \`${item.anchor.filePath}\` #L${item.anchor.lineStart} — ${item.title}${decisionTag}`
       );
       lines.push(`  - 摘录：${item.anchor.exactQuote.slice(0, 90)}`);
       lines.push(`  - 原因：${item.explanation}`);

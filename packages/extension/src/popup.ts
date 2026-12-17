@@ -19,8 +19,10 @@ document.getElementById('btnRun')?.addEventListener('click', async () => {
     const mode = (document.getElementById('mode') as HTMLSelectElement).value;
     const profileId = (document.getElementById('profile') as HTMLSelectElement).value;
     const res = await chrome.tabs.sendMessage(tab.id, { type: 'VERIMARK_RUN', mode, profileId });
+    const verdictText =
+      res.verdict === 'PASS' ? '通过' : res.verdict === 'FAIL' ? '发现严重问题' : '建议人工复核';
     statusEl.textContent = res.ok
-      ? `已完成：${String(res.verdict)}（共 ${String(res.total)} 条标注）`
+      ? `已完成：${verdictText}（共 ${String(res.total)} 条批注）`
       : `执行失败：${String(res.error)}`;
   } catch (err) {
     statusEl.textContent = `无法注入此页面：${err instanceof Error ? err.message : String(err)}`;

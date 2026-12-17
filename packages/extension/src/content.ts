@@ -25,11 +25,17 @@ const HOST_ID = 'verimark-shadow-overlay-host';
 const HIGHLIGHT_ATTR = 'data-verimark-annotated';
 
 const STATUS_LABEL: Record<ClaimStatus, string> = {
-  conflict: '冲突高危',
-  unverified: '缺出处待核',
-  inference: '推断/信号',
-  unknown: '来源未明',
-  verified: '已实证/附源',
+  conflict: '存在冲突',
+  unverified: '待核实',
+  inference: '写作提示',
+  unknown: '无法判断',
+  verified: '已核实',
+};
+
+const VERDICT_LABEL: Record<InspectionReport['verdict'], string> = {
+  PASS: '通过',
+  NEEDS_HUMAN: '建议复核',
+  FAIL: '严重问题',
 };
 
 const STATUS_COLOR: Record<ClaimStatus, string> = {
@@ -39,6 +45,13 @@ const STATUS_COLOR: Record<ClaimStatus, string> = {
   unknown: '#4f5966',
   verified: '#1c6b4a',
 };
+
+function getDisplayMeta(ann: AnnotationItem): { label: string; color: string } {
+  if (ann.status === 'verified' && (ann.sourceState === 'cited_unverified' || ann.citationVerified === false)) {
+    return { label: '仅附出处·待核验', color: '#16425b' };
+  }
+  return { label: STATUS_LABEL[ann.status], color: STATUS_COLOR[ann.status] };
+}
 
 function extractPageContext(): {
   text: string;
@@ -87,7 +100,7 @@ function decoratePageElements(elements: HTMLElement[], annotations: AnnotationIt
     match.setAttribute(HIGHLIGHT_ATTR, ann.id);
     match.style.borderLeft = `3px solid ${STATUS_COLOR[ann.status]}`;
     match.style.paddingLeft = '10px';
-    match.title = `VeriMark 眉批：${ann.marginNote ?? ann.title}`;
+    match.title = `VeriMark 批注：${ann.marginNote ?? ann.title}`;
     match.style.backgroundColor =
       ann.status === 'conflict'
         ? 'rgba(184, 50, 39, 0.065)'
@@ -120,11 +133,11 @@ function buildCompactHorizonSvg(report: InspectionReport): string {
       const x = (8 + Math.min(1, Math.max(0, (a.anchor.lineStart - 1) / Math.max(1, totalLines - 1))) * 324).toFixed(1);
       const y = a.status === 'conflict' || a.status === 'unverified' ? 10 : 22;
       const r = a.status === 'conflict' ? 4 : 3;
-      return `<circle cx="${x}" cy="${y}" r="${r}" fill="${STATUS_COLOR[a.status]}" stroke="#fcfbf7" stroke-width="0.9"><title>#L${a.anchor.lineStart} ${esc(a.marginNote ?? a.title)}</title></circle>`;
+      return `<circle cx="${x}" cy="${y}" r="${r}" fill="${getDisplayMeta(a).color}" stroke="#fcfbf7" stroke-width="0.9"><title>第 ${a.anchor.lineStart} 行 ${esc(a.marginNote ?? a.title)}</title></circle>`;
     })
     .join('');
 
-  return `<svg viewBox="0 0 340 32" style="width:100%;height:32px;display:block;margin-top:6px;" aria-label="网页风险脉络条">
+  return `<svg viewBox="0 0 340 32" style="width:100%;height:32px;display:block;margin-top:6px;" aria-label="网页风险地图">
     <line x1="8" y1="10" x2="332" y2="10" stroke="#e4dbd0" stroke-width="2.5" stroke-linecap="round" />
     <line x1="8" y1="22" x2="332" y2="22" stroke="#e4dbd0" stroke-width="2.5" stroke-linecap="round" />
     ${dots}
@@ -152,13 +165,14 @@ function renderShadowOverlay(
       .slice(0, 40)
       .map((a, idx) => {
         const open = a.id === selectedId;
+        const disp = getDisplayMeta(a);
         const queries = a.suggestedQueries.length
           ? a.suggestedQueries
           : buildResearchQueries(a.anchor.exactQuote, a.category);
         return `<div class="card ${open ? 'open' : ''}" data-aid="${a.id}">
           <div class="row">
-            <span class="badge" style="color:${STATUS_COLOR[a.status]}">#${idx + 1} · ${STATUS_LABEL[a.status]}</span>
-            <span class="muted">#L${a.anchor.lineStart}</span>
+            <span class="badge" style="color:${disp.color}">#${idx + 1} · ${disp.label}</span>
+            <span class="muted">第 ${a.anchor.lineStart} 行</span>
           </div>
           <div class="title">${esc(a.marginNote ?? a.title)}</div>
           ${
@@ -166,7 +180,7 @@ function renderShadowOverlay(
               ? `<div class="detail">
                   <div class="quote">${esc(a.anchor.exactQuote)}</div>
                   <div class="exp">${esc(a.explanation)}</div>
-                  <div class="links">${queries
+                  <div class="links"><strong>三步查证线索：</strong>${queries
                     .slice(0, 2)
                     .map((q) => `<a target="_blank" rel="noopener" href="${esc(q.url)}">↗ ${esc(q.label)}</a>`)
                     .join(' · ')}</div>
@@ -175,6 +189,7 @@ function renderShadowOverlay(
                       ? `<div class="rw"><strong>安全改写建议：</strong>${esc(a.rewriteOptions[0].suggested)}</div>`
                       : ''
                   }
+                  <details class="tech"><summary>查看技术核验明细</summary><div>规则：${esc(a.ruleId)} · 层级：${esc(a.verificationLayer ?? a.origin)}${a.sourceState ? ` · 状态：${esc(a.sourceState)}` : ''}</div></details>
                 </div>`
               : ''
           }
@@ -187,7 +202,7 @@ function renderShadowOverlay(
         .box { width: 386px; max-height: 86vh; display: flex; flex-direction: column; background: #fcfbf7; color: #1a1d21; border: 1px solid #c8beac; border-top: 3px solid #b83227; border-radius: 12px; box-shadow: 0 16px 40px rgba(26,29,33,0.2); font-family: -apple-system, BlinkMacSystemFont, "Noto Sans SC", sans-serif; font-size: 13px; overflow: hidden; }
         .head { padding: 10px 14px; background: #f3eee4; border-bottom: 1px solid #dfd8ca; display: flex; align-items: center; justify-content: space-between; }
         .brand { font-weight: 700; font-size: 14px; font-family: Georgia, "Noto Serif SC", serif; color: #16425b; }
-        .verdict { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 5px; border: 1.5px solid currentColor; color: #9a5808; background: #fdf3e1; margin-left: 6px; letter-spacing: 0.04em; }
+        .verdict { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 5px; border: 1.5px solid currentColor; color: #9a5808; background: #fdf3e1; margin-left: 6px; letter-spacing: 0.03em; }
         .verdict-FAIL { background: #fcedeb; color: #b83227; }
         .verdict-PASS { background: #e8f5ee; color: #1c6b4a; }
         .brief { padding: 10px 13px; background: #fcfbf7; border-bottom: 1px solid #dfd8ca; font-size: 12px; }
@@ -213,19 +228,21 @@ function renderShadowOverlay(
         .links { margin-top: 6px; font-size: 11.5px; }
         .links a { color: #16425b; text-decoration: none; font-weight: 600; }
         .rw { margin-top: 6px; padding: 6px 8px; background: #e8f5ee; color: #145439; border-radius: 5px; font-size: 11.5px; }
+        .tech { margin-top: 6px; font-size: 10.5px; color: #767d88; border-top: 1px dashed #dfd8ca; padding-top: 5px; }
+        .tech summary { cursor: pointer; }
         .foot { padding: 8px 13px; border-top: 1px solid #dfd8ca; font-size: 11px; color: #767d88; background: #f7f3ea; }
         button.close { border: none; background: transparent; cursor: pointer; font-size: 17px; color: #484f5a; }
       </style>
       <div class="box">
         <div class="head">
-          <div><span class="brand">VeriMark 眉批手记</span><span class="verdict verdict-${report.verdict}">${report.verdict}</span></div>
-          <button class="close" id="vmClose" title="关闭红笔批注">×</button>
+          <div><span class="brand">VeriMark 审校手记</span><span class="verdict verdict-${report.verdict}">${VERDICT_LABEL[report.verdict]}</span></div>
+          <button class="close" id="vmClose" title="关闭审校批注">×</button>
         </div>
         <div class="brief">
           <div class="pill-row">
             <span class="pill">${esc(s.genreLabel)}</span>
-            ${s.rhetoricExemptionActive ? `<span class="pill ok">修辞豁免 (${report.coverage.exemptedLiterarySentences}句)</span>` : ''}
-            <span class="pill ${s.echoChamberRisk === 'high' ? 'warn' : ''}">S0:${s.sourceTierCounts.S0_primary} S3:${s.sourceTierCounts.S3_anonymous_echo} S4:${s.sourceTierCounts.S4_broken_or_fabricated}</span>
+            ${s.rhetoricExemptionActive ? `<span class="pill ok">修辞已保护 (${report.coverage.exemptedLiterarySentences}句)</span>` : ''}
+            <span class="pill ${s.echoChamberRisk === 'high' ? 'warn' : ''}">一手原典 ${s.sourceTierCounts.S0_primary} · 匿名转述 ${s.sourceTierCounts.S3_anonymous_echo} · 失效/撤稿 ${s.sourceTierCounts.S4_broken_or_fabricated}</span>
           </div>
           <div style="font-weight:600;margin-bottom:4px;">${esc(s.oneLineVerdict)}</div>
           <div class="muted" style="font-size:11px;">${esc(s.echoChamberNote)}</div>
@@ -237,11 +254,11 @@ function renderShadowOverlay(
           }
         </div>
         <div class="toolbar">
-          <button class="mini-btn" id="vmToggleLiterary">${s.rhetoricExemptionActive ? '切为严苛事实模式' : '开启文学修辞豁免'}</button>
+          <button class="mini-btn" id="vmToggleLiterary">${s.rhetoricExemptionActive ? '切为严格事实核对' : '开启文学修辞保护'}</button>
           <button class="mini-btn red" id="vmSaveCopy">另存批注版 (.html)</button>
         </div>
-        <div class="body">${cards || '<div class="muted">当前页面未检出需标注的高危或待核项。</div>'}</div>
-        <div class="foot">模板：${esc(report.profile.name)} · 共 ${report.counts.total} 条眉批 · 原网页零破坏</div>
+        <div class="body">${cards || '<div class="muted">当前页面未检出需标注的冲突或待核项。</div>'}</div>
+        <div class="foot">预设：${esc(report.profile.name)} · 共 ${report.counts.total} 条批注 · 原网页零改动</div>
       </div>
     `;
 
@@ -257,7 +274,7 @@ function renderShadowOverlay(
     });
     shadow.querySelectorAll<HTMLElement>('.card').forEach((card) => {
       card.addEventListener('click', (ev) => {
-        if ((ev.target as HTMLElement).closest('a')) return;
+        if ((ev.target as HTMLElement).closest('a, details, summary')) return;
         selectedId = card.dataset.aid ?? null;
         paint();
         const targetEl = document.querySelector<HTMLElement>(`[${HIGHLIGHT_ATTR}="${selectedId}"]`);

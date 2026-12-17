@@ -1,49 +1,51 @@
 # VeriMark
 
-> **AI 让内容生成趋近免费，但验真成本与注意力防线正在失控。**
-> **VeriMark** 是一个面向 AI 时代高密度交付物的**非破坏性审校红笔手稿（Proof-Sheet）与验真外骨骼**——无需修改原件，即可为文章、学生作业、科研资料、管理呈报、网页、Word (`.docx`)、PDF 与图片叠加可溯源的红笔眉批、可视化脉络透视、撤稿/引文实查与安全改写建议。
+> **让每一份重要材料，都经得起认真审阅。**
+> **VeriMark v0.4.0** 是一款面向 AI 时代高密度材料的**非破坏性审校红笔手稿（Proof-Sheet）与验真外骨骼**——不修改原件，即可为文章、学生作业、科研资料、管理汇报、网页、Word (`.docx`)、PDF、图片及多文件项目包叠加清晰的核验批注、来源可靠度分布、跨文件对照表、审阅行动清单与安全改写建议。
 
 ---
 
 ## 为什么需要 VeriMark？
 
-当每一份作业、研报、汇报、提案和推文都可能混杂 AI 生成与二次转述时，真正稀缺的早已不是“产出速度”，而是**审阅者的注意力与信息辨伪能力**。现有方案往往陷入两个极端：
+当每一份作业、研报、汇报、提案和网页文章都可能混杂 AI 生成与二手转述时，真正稀缺的不是“产出速度”，而是**审阅者的注意力与可复核的依据**：
 
-- **黑盒“AI 检测器”**：吐出一个无法复核的“AI 率 XX%”玄学数字，误伤严肃写作者，也无法回答“到底哪句失实、哪条引文是编造的”。
-- **返工式批改**：发现问题只能反复打回重写，高成本且容易破坏原稿语境。
+- **黑盒“AI 检测器”**：只给出一个无法复核的“AI 率 XX%”玄学数字，误伤严肃写作者，也回答不了“究竟哪一句失实、哪条参考文献是编造的”。
+- **返工式批改**：发现问题只能打回重写，高成本且容易破坏原稿上下文。
 
-**VeriMark 的解法：把“审校、溯源与补丁”外置为可挂载、可追溯、非破坏性的认知外骨骼。**
+**VeriMark 的解法：先让人看懂，再让人信服——把“发现问题 → 找到依据 → 完成审阅”外置为可追溯、不篡改原件的审校外骨骼。**
 
-| 维度 | 传统 AI 检测 / 人工通读 | VeriMark 外骨骼审校方案 |
+| 维度 | 传统 AI 检测 / 人工通读 | VeriMark v0.4.0 审校方案 |
 |---|---|---|
-| **裁决诚实度** | 伪精确 0–100 分或玄学 AI% | 严格三态印章（`PASS` / `NEEDS_HUMAN` / `FAIL`）+ 原子断言落地拆解，绝不虚构分数 |
-| **验证深度** | 仅靠模型主观“猜” | **四层递进引擎**：L1 确定性算术/引文/占比硬核验 → L2 免费公开库实查（含撤稿检测）→ L3 透明思考锚点信号 → L4 可选 BYOK 锚点语义审查 |
-| **视觉交互** | 密密麻麻纯文本批注 | **大师审校红笔手稿（Master Proof-Sheet）** + **三套无水分 SVG 透视图**（文档脉络热力带、S0–S4 信源金字塔、原子断言分布条） |
-| **表达尊重** | 一刀切误杀修辞与创作 | **文体模态自动分流**：文学散文与观点评论自动豁免比喻、抒情与心理描写，仅对可证伪硬事实施加核验 |
-| **交付形态** | 破坏原排版或停留在网页里 | 原件零改动，一键另存带 **Word 原生批注（`.docx`）**、**PDF 原生便签（`.pdf`）**、眉批 Markdown、离线 HTML 与 `.verimark/` 外骨骼账本 |
+| **结论诚实度** | 伪精确 0–100 分或玄学 AI% | 严格三态结论（**通过** `PASS` / **建议复核** `NEEDS_HUMAN` / **严重问题** `FAIL`），明确区分「已核实」与「仅附出处·待核验」，绝不虚构综合分 |
+| **双工作流边界** | 单篇与复杂工程混为一谈 | **单篇速审（`quick_review`）** 独立完整不残缺；**项目审计（`project_audit`）** 聚焦多文件指标对照、基准红线回扫、真人签核与下游防踩坑 |
+| **按任务自由组合** | 固定模板难以覆盖交叉需求 | **6 项正交审查任务**自由开关（核对事实 / 核对数据 / 核对来源 / 检查前后一致 / 发现潜在风险 / 检查交付完整），7 套场景作为快捷预设保留兼容 |
+| **中学生可读界面** | 满屏内部缩写与工程术语 | 默认界面全程自然中文，每条卡片直答四个核心问题（哪里有问题 / 为什么值得注意 / 依据与来源状态 / 建议怎么处理）；专业代号与审计字段收纳于「查看技术核验明细」折叠区 |
+| **审阅闭环与交付** | 看完告警无处落地 | 内置**审阅行动清单**（待处理 / 人工已核实 / 已挂补丁 / 已接受风险），原件零改动一键另存 **Word 原生批注（`.docx`）**、**PDF 原生便签（`.pdf`）**、眉批 Markdown、离线 HTML 与开放账本 |
 
 ---
 
-## 融合的领域前沿方法与安全治理标准
+## 融合的领域前沿方法与工程安全标准
 
-VeriMark 不是提示词套壳，而是在轻量化架构内扎实落地多项事实核查、数字溯源与工程安全标准（完整规范见 [docs/README.md](docs/README.md)、[docs/EVIDENCE-AND-RULES.md](docs/EVIDENCE-AND-RULES.md) 与 [docs/ARCHITECTURE-AND-SECURITY.md](docs/ARCHITECTURE-AND-SECURITY.md)）：
+VeriMark 在轻量化架构内扎实落地多项事实核查、数字溯源与工程安全标准（完整规范见 [docs/README.md](docs/README.md)、[docs/EVIDENCE-AND-RULES.md](docs/EVIDENCE-AND-RULES.md) 与 [docs/ARCHITECTURE-AND-SECURITY.md](docs/ARCHITECTURE-AND-SECURITY.md)）：
 
-1. **学术撤稿与真伪文献实时实查（Crossref / OpenAlex / arXiv）**：零 API Key 直连公开学术库，不仅揪出 AI 编造的假 DOI 与悬空引文 `[n]`，更主动解析 Crossref `update-to` / `is-retracted-by` 与 OpenAlex `is_retracted` 标记，对**已撤稿论文**直接抛出 `S4` 阻断级警报；同时严格区分「已附出处待核验（`cited_unverified`）」「来源存在（`source_exists`）」与「来源支持原文（`source_supports`）」。
-2. **FActScore 启发式原子断言拆解与表格法务级验算**：按句粒度拆解文档的可核查断言（已核实 / 已附出处待核验 / 缺出处待核 / 冲突高危 / 修辞豁免），并自动对表格合计行加总误差与**构成占比之和偏离 100%** 进行确定性硬核验。
-3. **SIFT 四步事实核查框架**：每条离线/在线考据建议均结构化标注 SIFT 核查路径（`I · 查背景` / `F · 找佐证` / `T · 溯原典`），引导审阅者直达一手来源而非困在转述回声室。
-4. **IPTC `DigitalSourceType` 与 C2PA JUMBF 二进制元数据提取**：直接解析 PNG `caBX` / `tEXt` / `iTXt`、JPEG EXIF 与 XMP 元数据，识别 `trainedAlgorithmicMedia`、`digitalCapture`、`c2pa` `claim_generator` 与生成 Prompt，并显式标明核验深度（当前仅做容器与元数据声明提取，未执行 CA 密码学验签）。
-5. **W3C Web Annotation 锚点与 P0 工程安全防护**：采用标准 `TextQuoteSelector` + 轻量 PROV-O 核验记录；联网抓取与核验全程启用手动逐跳防 SSRF 重定向校验、DNS 实解 IPv4/IPv6 内网拦截、流式响应体大小熔断、BYOK 密钥脱敏与 `.docx` 防压缩炸弹保护。
+1. **学术撤稿与真伪文献联网查证（Crossref / OpenAlex / arXiv）**：免费免配置直连公开学术库，揪出 AI 编造的假 DOI 与悬空引文 `[n]`，主动解析 Crossref `update-to` / `is-retracted-by` 与 OpenAlex `is_retracted` 撤稿标记，并严格区分「仅附出处待核验（`cited_unverified`）」「来源存在（`source_exists`）」与「已核实支持（`source_supports`）」。
+2. **逐句核对拆解与报表法务级验算**：按句粒度拆解文档的可核查陈述（已核实 / 仅附出处待核验 / 缺出处待核 / 存在冲突 / 修辞豁免），并自动对表格合计行加总误差与**构成占比之和偏离 100%** 进行确定性硬核验。
+3. **三步查证线索（SIFT 框架）**：每条待核批注均生成结构化「三步查证线索」（1. 查来源背景 / 2. 找独立报道 / 3. 追原始出处），帮助审阅者直达一手原典而非困在二手转述回声室。
+4. **IPTC `DigitalSourceType` 与 C2PA JUMBF 二进制元数据提取**：解析 PNG `caBX` / `tEXt` / `iTXt`、JPEG EXIF 与 XMP 元数据，识别 AI 生图参数与相机 EXIF，并显式标明核验深度（当前仅提取元数据/容器声明，未执行 CA 密码学验签）。
+5. **W3C Web Annotation 锚点与 P0 工程安全防护**：采用标准 `TextQuoteSelector` + 轻量 PROV-O 核验记录；联网抓取与查证全程启用手动逐跳防 SSRF 重定向校验、DNS 实解 IPv4/IPv6 内网拦截、流式响应体上限熔断、自带模型密钥脱敏与 `.docx` 防压缩炸弹保护。
 
 ---
 
-## 四类高频真实场景
+## 快捷场景预设与六大审查任务
 
-| 审阅角色 | 对应模板（[profiles/](profiles/)） | 核心抓手与审校透视输出 |
+既可以直接勾选 6 项审查任务（`fact_check` / `data_check` / `source_check` / `consistency_check` / `risk_review` / `delivery_review`），也可以使用 7 套快捷场景预设（[profiles/](profiles/)）一键带出推荐组合：
+
+| 审阅场景 | 快捷预设（[profiles/](profiles/)） | 核心抓手与审校输出 |
 |---|---|---|
-| **教授审学生作业** | `academic-homework` | 引文闭环核查 + Crossref/OpenAlex 撤稿与假 DOI 实查 + **自主思考锚点 vs 模板套话信号对照** + 口试追问提纲 |
-| **高管审季度呈报** | `executive-report` | 表格分项加总与占比之和硬验算 + 缺分母高增长陷阱（见 [q4-exec-briefing.md](examples/sample-executive-deck/q4-exec-briefing.md)）+ 计划冒充完成 + 会上 Top 3 追问 |
-| **科研员反回声室** | `research-dossier` | **S0–S4 信源成色金字塔**（一手原典 vs 匿名转述回声预警）+ 样本量/时间窗/对照组缺项核验 + SIFT 溯源检索包 |
-| **深度读者与创作者** | `article-essay` / `aigc-creative` / `software-delivery` | 文学修辞自动豁免 + Chrome 网页原地红笔眉批 + Tier 0 基准红线跨文档回扫 + 图片取证与规格对齐 |
+| **教授审学生作业** | `academic-homework` | 引文编号闭环 + Crossref/OpenAlex 撤稿与假 DOI 查证 + **自主思考锚点 vs 套话信号对照** + 口试追问提纲 |
+| **高管审季度汇报** | `executive-report` | 表格分项加总与占比之和硬验算 + 缺分母高增长陷阱（见 [q4-exec-briefing.md](examples/sample-executive-deck/q4-exec-briefing.md)）+ 计划冒充完成 + 会上 Top 3 追问 |
+| **科研员查资料** | `research-dossier` | **来源可靠度分布**（一手原典 vs 匿名转述回声预警）+ 样本量/时间窗/对照组缺项核查 + 三步查证线索 |
+| **文章阅读与项目审计** | `article-essay` / `aigc-creative` / `software-delivery` | 文学修辞自动保护 + Chrome 网页原地批注 + 多文件指标与红线对照 + 图片元数据检查与规格对齐 |
 
 ---
 
@@ -57,40 +59,43 @@ npm run build
 npm test
 ```
 
-### 1. 启动交互式红笔审校工作台（Master Proof-Sheet）
+### 1. 启动交互式审校工作台（单篇速审 / 项目审计）
 
 ```bash
 node packages/cli/dist/index.js studio --port 4173
 ```
 
-工作台默认以极简首屏呈现 **审校透视仪（文档脉络热力带 + 信源金字塔 + 原子断言分布）** 与 **红笔眉批双栏手稿**；支持直接拖入 `.docx` / `.pdf` / `.md` / `.csv` / 图片、一键调用 **L2 公开库验真**，并可一键另存带 **Word / PDF 原生批注** 的副本。
+工作台默认呈现 **六大审查任务栏**、**文档风险地图 + 来源可靠度分布 + 审阅行动清单** 与 **红笔审校双栏手稿**；支持直接拖入 `.docx` / `.pdf` / `.md` / `.csv` / 图片、一键 **联网查证来源**、导入多文件后温和切换 **项目审计（多文件对照）**，并一键另存带 **Word / PDF 原生批注** 的副本。
 
-### 2. CLI 命令行审查、L2 公开库验真与另存原生批注版
+### 2. CLI 命令行审查、自由任务组合与另存原生批注版
 
 ```bash
-# 审查学生作业（默认离线秒出初审与口试追问）
+# 单篇速审学生作业（默认离线秒出初审与口试追问）
 node packages/cli/dist/index.js inspect examples/sample-student-homework/student-essay.md
 
-# 开启 L2 免费公开库联网验真（Crossref/OpenAlex 撤稿检测 + arXiv + URL 存活）
+# 按任务自由组合规则（仅核对数据 + 发现潜在风险）
+node packages/cli/dist/index.js inspect examples/sample-executive-deck/q4-exec-briefing.md --tasks data_check,risk_review
+
+# 开启免费公开库联网查证（Crossref/OpenAlex 撤稿检测 + arXiv + URL 存活）
 node packages/cli/dist/index.js inspect examples/sample-student-homework/student-essay.md --verify-live
 
-# 审查 Word (.docx) 或 PDF (.pdf) 并另存带原生右侧批注的副本（原件零改动）
+# 审查 Word (.docx) 或 PDF (.pdf) 并另存带原生批注的副本（原件零改动）
 node packages/cli/dist/index.js inspect report.docx --export-annotated
 node packages/cli/dist/index.js inspect paper.pdf --profile academic-homework --verify-live --export-annotated
 
-# Full 工程模式审查多文档 + 图片二进制取证项目包
+# 项目审计模式：多文档口径对照 + 基准红线回扫 + 图片元数据检查
 node packages/cli/dist/index.js inspect examples/sample-aigc --mode full --profile aigc-creative --out /tmp/demo-full
 
 # 挂载非破坏性外骨骼补丁
 node packages/cli/dist/index.js patch add --dir /tmp/demo-full --type risk --summary "占位图待重绘" --content "终版渲染前须去除违规道具。" --confirm
 
-# 对当前仓库执行自身交付自检（对照 SPEC-v0.1 / v0.2 / v0.3 与 PRINCIPLES.md）
+# 对当前仓库执行自身交付自检（对照权威追踪表与历史归档规格）
 node packages/cli/dist/index.js self-check
 ```
 
-### 3. 可选 L4 BYOK 语义增强
+### 3. 可选自带大模型（BYOK）语义增强
 
-VeriMark 严禁将任何 API Key 写入账本或仓库。如需调用大模型执行深层语境审查，通过环境变量临时传入即可（支持 OpenAI 兼容 / Gemini / Anthropic / Ollama）：
+VeriMark 严禁将任何 API Key 写入账本或仓库。如需调用大模型执行深层语义复核，通过环境变量临时传入即可（支持 OpenAI 兼容 / Gemini / Anthropic / Ollama）：
 
 ```bash
 VERIMARK_PROVIDER=openai-compatible \
@@ -101,9 +106,9 @@ node packages/cli/dist/index.js inspect examples/sample-executive-deck/q4-exec-b
 
 所有模型输出均经过**原文子串锚点防幻觉校验**，在原稿中找不到定位的质疑会被自动丢弃。
 
-### 4. Chrome Manifest V3 网页原地眉批插件
+### 4. Chrome Manifest V3 网页原地审校插件
 
-执行 `npm run build` 后，在 Chrome 打开 `chrome://extensions/` → 开启开发者模式 →「加载已解压的扩展程序」→ 选择 `packages/extension/dist/`。可在任意网页原地浮现 Shadow DOM 红笔眉批与微型文档脉络条，支持现场切换修辞豁免与**一键另存离线批注版 `.html`**。
+执行 `npm run build` 后，在 Chrome 打开 `chrome://extensions/` → 开启开发者模式 →「加载已解压的扩展程序」→ 选择 `packages/extension/dist/`。可在任意网页原地浮现 Shadow DOM 审校手记与微型风险地图，支持切换文学修辞保护与**一键另存离线批注版 `.html`**。
 
 ### 5. GitHub Action 自动外骨骼巡检
 
@@ -127,24 +132,24 @@ node packages/cli/dist/index.js inspect examples/sample-executive-deck/q4-exec-b
 ```text
 verimark/
 ├── packages/
-│   ├── core/          # 纯 TS 内核（防 SSRF/ZIP 安全模块、单一裁决引擎、证据状态、L1/L2/L4 核验、IPTC/C2PA、DOCX/PDF 原生批注）
+│   ├── core/          # 纯 TS 内核（安全防护、六大任务组合、跨文档对照、单一裁决引擎、证据状态、DOCX/PDF 原生批注）
 │   ├── cli/           # CLI 工具（inspect / studio / patch / self-check）、Node DNS 安全校验、PDF 解析与本地 Studio 服务
-│   ├── web/           # Master Proof-Sheet 红笔手稿工作台 + 三套交互式 SVG 透视可视化
-│   └── extension/     # Chrome Manifest V3 网页原地红笔眉批浮层插件
-├── profiles/          # 7 套与源码全量同步的开放 JSON 审校预设
-├── examples/          # 开放演示样本（4 大真实审阅场景 + AIGC 多文档设定与图片取证样本）
+│   ├── web/           # Master Proof-Sheet 审校工作台（单篇速审/项目审计、行动闭环清单、多文件对照与 SVG 可视化）
+│   └── extension/     # Chrome Manifest V3 网页原地审校浮层插件
+├── profiles/          # 7 套与源码全量同步的快捷场景预设 JSON
+├── examples/          # 开放演示样本（4 大单篇审阅场景 + AIGC 多文档项目审计样本）
 ├── docs/              # 7 份精简高密度权威文档（索引见 docs/README.md）
 │   ├── README.md                    # 文档总目录与权威顺位
-│   ├── CHARTER-AND-PRD.md           # 产品总纲、Quick Review / Project Audit 边界与多维任务规划
-│   ├── EVIDENCE-AND-RULES.md        # 证据与来源状态标准、三态裁决定义与 C2PA 分级标准
+│   ├── CHARTER-AND-PRD.md           # 产品总纲、单篇速审/项目审计边界与六大任务组合架构
+│   ├── EVIDENCE-AND-RULES.md        # 证据与来源核验状态标准、三态裁决定义与 C2PA 分级标准
 │   ├── ARCHITECTURE-AND-SECURITY.md # 系统架构、W3C/PROV-O 数据模型与 P0 安全机制
-│   ├── DESIGN-AND-VIZ.md            # Master Proof-Sheet 视觉规范与阶段 B 语言转译表
+│   ├── DESIGN-AND-VIZ.md            # Master Proof-Sheet 视觉规范、五套可视化与人话转译表
 │   ├── TRACEABILITY-AND-TESTS.md    # 需求→实现→测试追踪表与回归质量门禁
-│   ├── CHANGELOG-AND-LIMITATIONS.md # 版本变更记录、公开已知限制与路线图
+│   ├── CHANGELOG-AND-LIMITATIONS.md # 版本变更记录、公开已知限制与 V0.5 盲测路线图
 │   └── archive/                     # 历史版本规格归档（SPEC-v0.1 ~ SPEC-v0.3）
 ├── action.yml         # 可复用 GitHub Action 自动外骨骼巡检
-├── .github/workflows/ # CI 测试、自身交付自检与 PR 眉批评论
-├── tests/             # Vitest 单元测试与安全/治理对抗回归套件
+├── .github/workflows/ # CI 测试、自身交付自检与 PR 审校评论
+├── tests/             # Vitest 核心功能、安全对抗与工作流回归套件
 └── .verimark/         # 本工具对自己仓库跑出的自身交付自检外骨骼包
 ```
 
@@ -152,7 +157,7 @@ verimark/
 
 ## 本仓库自身交付自检（Dogfooding）
 
-根目录 [.verimark/](.verimark/) 由 `verimark self-check` 实时运行生成，以 [docs/TRACEABILITY-AND-TESTS.md](docs/TRACEABILITY-AND-TESTS.md)、[docs/EVIDENCE-AND-RULES.md](docs/EVIDENCE-AND-RULES.md) 及历史归档 [docs/archive/SPEC-v0.1.md](docs/archive/SPEC-v0.1.md)、[docs/archive/SPEC-v0.2.md](docs/archive/SPEC-v0.2.md)、[docs/archive/SPEC-v0.3.md](docs/archive/SPEC-v0.3.md) 为基准，反向核验 README 命令与代码实现映射（注：`self-check` 仅检验仓库内部一致性，不替代后续 V0.5 真实世界盲测；完整能力限制见 [docs/CHANGELOG-AND-LIMITATIONS.md](docs/CHANGELOG-AND-LIMITATIONS.md)）：
+根目录 [.verimark/](.verimark/) 由 `verimark self-check` 实时运行生成，以 [docs/TRACEABILITY-AND-TESTS.md](docs/TRACEABILITY-AND-TESTS.md)、[docs/EVIDENCE-AND-RULES.md](docs/EVIDENCE-AND-RULES.md) 及历史归档 [docs/archive/SPEC-v0.1.md](docs/archive/SPEC-v0.1.md)、[docs/archive/SPEC-v0.2.md](docs/archive/SPEC-v0.2.md)、[docs/archive/SPEC-v0.3.md](docs/archive/SPEC-v0.3.md) 为基准，反向核验 README 命令与代码实现映射（注：`self-check` 仅检验仓库内部一致性，不替代后续 V0.5 真实世界盲测；公开已知限制见 [docs/CHANGELOG-AND-LIMITATIONS.md](docs/CHANGELOG-AND-LIMITATIONS.md)）：
 
 - [.verimark/audit-report.md](.verimark/audit-report.md)
 - [.verimark/effective-overrides.md](.verimark/effective-overrides.md)

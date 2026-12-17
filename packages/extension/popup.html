@@ -4,29 +4,29 @@
   <meta charset="utf-8" />
   <title>VeriMark 插件</title>
   <style>
-    body { width: 290px; margin: 0; padding: 14px; font-family: -apple-system, BlinkMacSystemFont, "Noto Sans SC", sans-serif; background: #f6f3ec; color: #191c21; font-size: 13px; }
-    h1 { margin: 0 0 4px; font-size: 16px; }
+    body { width: 296px; margin: 0; padding: 14px; font-family: -apple-system, BlinkMacSystemFont, "Noto Sans SC", sans-serif; background: #f3eee4; color: #1a1d21; font-size: 13px; }
+    h1 { margin: 0 0 4px; font-size: 16px; font-family: Georgia, "Noto Serif SC", serif; color: #16425b; }
     .muted { color: #646b77; font-size: 12px; margin-bottom: 12px; }
     label { display: block; font-size: 12px; font-weight: 600; margin: 8px 0 4px; }
-    select { width: 100%; padding: 6px 8px; border: 1px solid #cfc8ba; border-radius: 6px; background: #fff; }
+    select { width: 100%; padding: 6px 8px; border: 1px solid #c8beac; border-radius: 6px; background: #fff; }
     .row { display: flex; gap: 8px; margin-top: 12px; }
-    button { flex: 1; padding: 8px 10px; border-radius: 6px; border: 1px solid #cfc8ba; background: #fff; cursor: pointer; font-weight: 600; }
-    button.primary { background: #1f4e5f; border-color: #1f4e5f; color: #fff; }
-    #status { margin-top: 10px; font-size: 12px; color: #4c535f; }
+    button { flex: 1; padding: 8px 10px; border-radius: 6px; border: 1px solid #c8beac; background: #fff; cursor: pointer; font-weight: 600; }
+    button.primary { background: #16425b; border-color: #16425b; color: #fff; }
+    #status { margin-top: 10px; font-size: 12px; color: #484f5a; }
   </style>
 </head>
 <body>
   <h1>VeriMark</h1>
-  <div class="muted">实时给当前网页叠加真实性标注与索引</div>
-  <label for="mode">模式</label>
+  <div class="muted">让每一份重要材料，都经得起认真审阅（原网页零改动）</div>
+  <label for="mode">审校模式</label>
   <select id="mode">
-    <option value="lite">Lite 轻量初始版</option>
-    <option value="full">Full 满载专业版</option>
+    <option value="lite">单篇速审（推荐）</option>
+    <option value="full">项目审计（含完整规则）</option>
   </select>
-  <label for="profile">审查模板</label>
+  <label for="profile">快捷场景预设</label>
   <select id="profile">
-    <option value="auto">自动适配</option>
-    <option value="article-essay">网页文章与深度阅读（豁免修辞）</option>
+    <option value="auto">自动推荐</option>
+    <option value="article-essay">网页文章与深度阅读（保护修辞）</option>
     <option value="academic-homework">教授审学生作业 / 学术论文</option>
     <option value="research-dossier">科研资料与反回声室核验</option>
     <option value="executive-report">高管审呈送报表与汇报</option>
@@ -34,7 +34,7 @@
     <option value="software-delivery">软件与开源项目交付自检</option>
   </select>
   <div class="row">
-    <button class="primary" id="btnRun">开启网页标注</button>
+    <button class="primary" id="btnRun">开启网页审校</button>
     <button id="btnClear">清除</button>
   </div>
   <div id="status"></div>
