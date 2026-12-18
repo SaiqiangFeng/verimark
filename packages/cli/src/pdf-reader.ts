@@ -6,10 +6,49 @@ export interface ParsedPdfResult {
 }
 
 /**
+ * Installs minimal ES2024 polyfills (`Promise.withResolvers` and `URL.parse`) when running on
+ * Node 20.x so `pdfjs-dist` legacy builds execute cleanly without crashing.
+ */
+export function ensureNode20PdfPolyfills(): void {
+  const promiseCtor = Promise as unknown as {
+    withResolvers?: <T>() => {
+      promise: Promise<T>;
+      resolve: (value: T | PromiseLike<T>) => void;
+      reject: (reason?: unknown) => void;
+    };
+  };
+  if (typeof promiseCtor.withResolvers !== 'function') {
+    promiseCtor.withResolvers = function withResolvers<T>() {
+      let resolve!: (value: T | PromiseLike<T>) => void;
+      let reject!: (reason?: unknown) => void;
+      const promise = new Promise<T>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    };
+  }
+
+  const urlCtor = URL as unknown as {
+    parse?: (url: string, base?: string | URL) => URL | null;
+  };
+  if (typeof urlCtor.parse !== 'function') {
+    urlCtor.parse = function parseUrl(url: string, base?: string | URL): URL | null {
+      try {
+        return base !== undefined ? new URL(url, base) : new URL(url);
+      } catch {
+        return null;
+      }
+    };
+  }
+}
+
+/**
  * Extracts readable line-preserved text and per-page line offsets from a PDF binary
- * using pdfjs-dist legacy build (zero native binaries, pure JS on Node 22).
+ * using pdfjs-dist legacy build (zero native binaries, pure JS on Node 20+).
  */
 export async function parsePdfBytes(bytes: Uint8Array): Promise<ParsedPdfResult> {
+  ensureNode20PdfPolyfills();
   const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const loadingTask = pdfjsLib.getDocument({
     data: new Uint8Array(bytes),

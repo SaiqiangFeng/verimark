@@ -31,7 +31,7 @@ const KNOWN_COMMANDS = ['inspect', 'studio', 'patch', 'self-check'];
 
 function printHelp(): void {
   console.log(`
-VeriMark v0.4.0 — 让每一份重要材料，都经得起认真审阅（非破坏性审校与外骨骼交付工具）
+VeriMark v0.4.1 — 让每一份重要材料，都经得起认真审阅（非破坏性审校与外骨骼交付工具）
 
 用法:
   verimark inspect <文件或目录> [选项]    审校文档/网页/Word(.docx)/PDF/图片/项目包并导出 .verimark/
@@ -166,7 +166,7 @@ function printSummary(report: InspectionReport, outDir: string, annotatedCopies:
         : '⚠️  NEEDS_HUMAN';
 
   console.log('');
-  console.log(`VeriMark v0.4 审校完成 · ${badge}`);
+  console.log(`VeriMark v0.4.1 审校完成 · ${badge}`);
   console.log(
     `模式: ${report.mode.toUpperCase()} | 模板: ${report.profile.name} (${report.profile.id}) | 体裁: ${report.scholarSummary.genreLabel}${report.scholarSummary.rhetoricExemptionActive ? ' (文学修辞已豁免)' : ''}`
   );
@@ -245,7 +245,10 @@ async function cmdInspect(args: string[]): Promise<void> {
   }
 
   const baselines = multi.baseline ?? [];
-  const { documents, baseDir } = await loadTargetDocuments(target, baselines);
+  const { documents, baseDir, loadWarnings } = await loadTargetDocuments(target, baselines);
+  for (const w of loadWarnings) {
+    console.error(`  [文件加载告警] ${w}`);
+  }
   const isDir = fs.statSync(path.resolve(target)).isDirectory();
   const mode: AuditMode =
     (single.mode as AuditMode | undefined) ?? (isDir || baselines.length > 0 ? 'full' : 'lite');
@@ -269,6 +272,7 @@ async function cmdInspect(args: string[]): Promise<void> {
     customRedlines: multi.redline ?? [],
     existingPatches,
     workspaceFiles: isDir ? walkWorkspacePaths(path.resolve(target)) : undefined,
+    loadWarnings,
   });
 
   if (bools.has('verify-live')) {

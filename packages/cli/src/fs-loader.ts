@@ -140,12 +140,24 @@ export function walkWorkspacePaths(rootDir: string, maxFiles = 600): string[] {
 export async function loadTargetDocuments(
   targetPath: string,
   baselinePaths: string[] = []
-): Promise<{ documents: InputDocument[]; baseDir: string }> {
+): Promise<{ documents: InputDocument[]; baseDir: string; loadWarnings: string[] }> {
   const resolvedTarget = path.resolve(targetPath);
   const stat = fs.statSync(resolvedTarget);
   const baseDir = stat.isDirectory() ? resolvedTarget : path.dirname(resolvedTarget);
   const docs: InputDocument[] = [];
+  const loadWarnings: string[] = [];
   const seen = new Set<string>();
+
+  const tryLoad = async (absPath: string, explicitTier?: AuthorityTier, tolerateFailure = false) => {
+    try {
+      docs.push(await loadSingleFile(absPath, baseDir, explicitTier));
+    } catch (err) {
+      if (!tolerateFailure) throw err;
+      const rel = path.relative(baseDir, absPath).replace(/\\/g, '/') || path.basename(absPath);
+      const msg = err instanceof Error ? err.message : String(err);
+      loadWarnings.push(`文件「${rel}」解析失败（已跳过并保留其余文件核验）：${msg}`);
+    }
+  };
 
   // Load explicit baseline files first as tier0_baseline
   for (const bp of baselinePaths) {
@@ -159,11 +171,11 @@ export async function loadTargetDocuments(
         const full = path.join(absB, rel);
         if (seen.has(full)) continue;
         seen.add(full);
-        docs.push(await loadSingleFile(full, baseDir, 'tier0_baseline'));
+        await tryLoad(full, 'tier0_baseline', true);
       }
     } else {
       seen.add(absB);
-      docs.push(await loadSingleFile(absB, baseDir, 'tier0_baseline'));
+      await tryLoad(absB, 'tier0_baseline', true);
     }
   }
 
@@ -175,15 +187,15 @@ export async function loadTargetDocuments(
       const full = path.join(resolvedTarget, rel);
       if (seen.has(full)) continue;
       seen.add(full);
-      docs.push(await loadSingleFile(full, baseDir));
+      await tryLoad(full, undefined, true);
     }
   } else {
     if (!seen.has(resolvedTarget)) {
-      docs.push(await loadSingleFile(resolvedTarget, baseDir));
+      await tryLoad(resolvedTarget, undefined, false);
     }
   }
 
-  return { documents: docs, baseDir };
+  return { documents: docs, baseDir, loadWarnings };
 }
 
 export function loadExistingPatches(outDir: string): ExoskeletonPatch[] {

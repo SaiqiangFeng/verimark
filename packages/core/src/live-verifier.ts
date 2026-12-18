@@ -93,6 +93,8 @@ async function verifyDoi(
       issued?: { 'date-parts'?: number[][] };
       'container-title'?: string[];
       'update-to'?: Array<{ type?: string; label?: string }>;
+      'updated-by'?: Array<{ type?: string; label?: string; source?: string }>;
+      assertion?: Array<{ name?: string; label?: string; value?: string }>;
       relation?: Record<string, unknown>;
     };
   };
@@ -108,12 +110,14 @@ async function verifyDoi(
   const year = msg?.issued?.['date-parts']?.[0]?.[0]?.toString();
   const venue = msg?.['container-title']?.[0];
 
-  const isRetracted =
+  const isRetractedByCrossref =
     Boolean(msg?.relation && ('is-retracted-by' in msg.relation || 'is-retraction-of' in msg.relation)) ||
+    Boolean(msg?.['updated-by']?.some((u) => /retract/i.test(`${u.type ?? ''} ${u.label ?? ''}`))) ||
     Boolean(msg?.['update-to']?.some((u) => /retract/i.test(`${u.type ?? ''} ${u.label ?? ''}`))) ||
-    Boolean(title && /^retracted[:\s]/i.test(title));
+    Boolean(msg?.assertion?.some((a) => /retract/i.test(`${a.name ?? ''} ${a.label ?? ''} ${a.value ?? ''}`))) ||
+    Boolean(title && /(?:^retracted[:\s]|\bretracted\b|撤稿)/i.test(title));
 
-  if (isRetracted) {
+  if (isRetractedByCrossref) {
     return {
       ok: false,
       retracted: true,
@@ -123,6 +127,38 @@ async function verifyDoi(
       author,
       note: `🚨 Crossref 标记该论文已被撤稿（Retracted）：「${title ?? doi}」${venue ? `（${venue}）` : ''}。请立即移除或说明撤稿背景，切勿当作有效依据。`,
     };
+  }
+
+  // Secondary retraction cross-check via OpenAlex DOI endpoint (catches retractions absent from Crossref metadata)
+  try {
+    const oaRes = await safeFetchPublic(
+      `https://api.openalex.org/works/https://doi.org/${encodeURIComponent(doi)}?select=id,doi,title,is_retracted,publication_year`,
+      {
+        timeoutMs: Math.min(4500, options.timeoutMs ?? 7000),
+        maxRedirects: options.maxRedirects ?? 3,
+        maxResponseBytes: Math.min(128_000, options.maxResponseBytes ?? 512_000),
+        accept: 'application/json',
+        userAgent: DEFAULT_USER_AGENT,
+        resolveHostIps: options.resolveHostIps,
+        fetchImpl: options.fetchImpl,
+      }
+    );
+    if (oaRes.ok && oaRes.text) {
+      const oaData = JSON.parse(oaRes.text) as { is_retracted?: boolean; title?: string };
+      if (oaData.is_retracted === true) {
+        return {
+          ok: false,
+          retracted: true,
+          status: 200,
+          canonicalTitle: title ?? oaData.title,
+          year,
+          author,
+          note: `🚨 OpenAlex 交叉核查标记该 DOI 论文已被撤稿（is_retracted=true）：「${title ?? oaData.title ?? doi}」${venue ? `（${venue}）` : ''}。请立即移除或说明撤稿背景，切勿当作有效依据。`,
+        };
+      }
+    }
+  } catch {
+    // OpenAlex fallback is strictly best-effort; do not fail a valid Crossref hit on transient errors.
   }
 
   return {
@@ -792,11 +828,19 @@ export async function runLiveSourceVerification(
 
   report.coverage.liveVerificationUsed = true;
   report.coverage.liveCheckedSources = checkedCount;
+  if (checkedCount > 0) {
+    report.annotations = report.annotations.filter(
+      (a) => a.ruleId !== 'rule:coverage-insufficiency-guard'
+    );
+  }
   report.coverage.checkedScopes.push(
     `L2 公开库联网实查（已核验 ${checkedCount} 条 DOI/arXiv/文献/URL，启用逐跳防 SSRF 校验，零 API Key）`
   );
   report.coverage.uncheckedBlindSpots = report.coverage.uncheckedBlindSpots.filter(
-    (b) => !b.includes('未开启 L2') && !b.includes('未开启实时联网检索')
+    (b) =>
+      !b.includes('未开启 L2') &&
+      !b.includes('未开启实时联网检索') &&
+      !b.includes('尚未执行免费公开库联网查证')
   );
   report.coverage.uncheckedBlindSpots.push(
     'L2 联网实查仅核验学术条目真实存在与网页可达性（source_exists），不替代人工通读原页核对内容是否支持原文主张（source_supports）。'

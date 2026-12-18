@@ -18,3 +18,4 @@ export * from './office-formats.js';
 export * from './deterministic-engine.js';
 export * from './byok-client.js';
 export * from './exoskeleton.js';
+export * from './forensic-checks.js';

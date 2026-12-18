@@ -116,6 +116,16 @@ export type DocumentGenre =
   | 'literary_creative'
   | 'technical_spec';
 
+/** High-level document purpose used to prevent cross-domain rule misapplication (RWBV-1.1). */
+export type DocumentPurpose =
+  | 'general'
+  | 'legal_dispute'
+  | 'news_public'
+  | 'financial_report'
+  | 'academic_research'
+  | 'creative_outline'
+  | 'software_spec';
+
 export type SentenceRegister =
   | 'factual_claim'
   | 'opinion_argument'
@@ -475,7 +485,7 @@ export interface ReviewActionSummary {
 
 export interface CrossDocumentComparisonItem {
   id: string;
-  kind: 'table_metric' | 'baseline_redline' | 'asset_id';
+  kind: 'table_metric' | 'baseline_redline' | 'asset_id' | 'cross_doc_metric';
   topic: string;
   status: 'diverged' | 'aligned';
   summary: string;
@@ -506,7 +516,7 @@ export interface ReportCounts {
 
 export interface InspectionReport {
   schemaVersion: '0.4.0';
-  toolVersion: '0.4.0';
+  toolVersion: '0.4.0' | '0.4.1';
   reportId: string;
   generatedAt: string;
   mode: AuditMode;
@@ -795,6 +805,8 @@ export interface InspectionOptions {
   workspaceFiles?: string[];
   /** Optional list of implemented CLI commands (for software-delivery self-check). */
   knownCommands?: string[];
+  /** Optional non-fatal file loading warnings (e.g. skipped malformed PDF in a multi-file scan). */
+  loadWarnings?: string[];
 }
 
 export interface StreamEvent {

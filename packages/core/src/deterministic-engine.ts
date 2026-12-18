@@ -1,6 +1,12 @@
 import { buildDeterministicRewrites, buildResearchQueries } from './actions.js';
 import { buildCrossDocumentComparisons } from './comparison.js';
 import { runDecisionTriageOnReport } from './decision-engine.js';
+import {
+  runEvidenceListClosureChecks,
+  runExtendedArithmeticChecks,
+  runGenericCrossDocConsistencyChecks,
+  runInternalMetricConsistencyChecks,
+} from './forensic-checks.js';
 import { classifySentenceRegister, detectDocumentGenre, type GenreDetectionResult } from './genre.js';
 import { inspectImageBytes } from './image-forensics.js';
 import { runLiveSourceVerification } from './live-verifier.js';
@@ -30,15 +36,15 @@ import type {
 } from './types.js';
 
 const HARD_DATE_OR_STAT_REGEX =
-  /(?:公元前?\s*\d{2,4}\s*年|(?:19|20)\d{2}\s*年(?:\d{1,2}月(?:\d{1,2}日)?)?|\d+(?:\.\d+)?%|\d{2,}(?:,\d{3})+\s*(?:元|美元|万|亿|人|次|件|字|斤|两|石|年|天)|第[一二三四五六七八九十\d]+条|《[^》]{2,18}(?:令|法|律|条例|白皮书|报告)》)/;
+  /(?:公元前?\s*\d{2,4}\s*年|(?:19|20)\d{2}\s*年(?:\d{1,2}月(?:\d{1,2}日)?)?|\d+(?:\.\d+)?%|\d{1,3}(?:,\d{3})+\s*(?:纯汉)?(?:元|美元|万|亿|人|次|件|字|斤|两|石|年|天|集)|\d+\s*\/\s*\d+\s*(?:集|项)|第[一二三四五六七八九十\d]+条|《[^》]{2,18}(?:令|法|律|条例|白皮书|报告)》)/;
 
 const VAGUE_CITATION_REGEX =
-  /(?:据史料(?:记载|记)|史书记载|研究表明|专家(?:指出|认为)|数据显示|统计显示|有资料显示|据网传|网传称|有自媒体(?:称|报道)|某(?:权威|知名)(?:机构|报告)(?:称|显示)|《[^》]{2,18}》(?:记载|记下|写到|提到|称)|according to (?:studies|research|experts|records))/i;
+  /(?:据史料(?:记载|记)|史书记载|研究表明|据最新研究|最新研究(?:表明|显示|发现)|专家(?:指出|认为)|数据显示|相关数据显示|统计显示|据不完全统计|有资料显示|据网传|网传称|有自媒体(?:称|报道)|据(?:消息人士|知情人士)(?:称|透露)|(?:消息人士|知情人士)(?:称|透露)|业内普遍认为|某(?:权威|知名)(?:机构|报告)(?:称|显示)|《[^》]{2,18}》(?:记载|记下|写到|提到|称)|according to (?:studies|research|experts|records|sources))/i;
 
 const DIRECT_QUOTE_REGEX = /[“"]([^”"\n]{8,80})[”"]/;
 
 const ABSOLUTIST_REGEX =
-  /(?:100%|百分之百|全部完成|已经全部|零误差|绝对没有|完全没有|唯一一处|绝无仅有|所有人都|彻头彻尾|彻底解决|毫无瑕疵|100%\s*(?:accurate|verified|complete)|\b(?:guaranteed|zero errors|always true|never fails)\b)/i;
+  /(?:100%|百分之百|全部完成|已经全部|零误差|零风险|零穿帮|零已知缺陷|绝对安全|绝对没有|完全没有|唯一一处|绝无仅有|所有人都|彻头彻尾|彻底解决|毫无瑕疵|全绿|全量通过|全面替代|全面采用|价值归零|不可逆转地取代|100%\s*(?:accurate|verified|complete)|\b(?:guaranteed|zero errors|zero risk|always true|never fails)\b)/i;
 
 const MIND_READING_REGEX =
   /(?:心里(?:其实|隐约|一直|暗自|早)?(?:清楚|明白|以为|想着|怕|想的是)|比谁都清楚|真以为|真心以为|暗自(?:盘算|庆幸|下定决心)|生怕|吃准了?|满心以为|其实只是想|我?(?:后来|现在)(?:重读)?才(?:懂|明白|知道)|当年以为.*现在)/;
@@ -50,10 +56,10 @@ const BASELINE_DENOMINATOR_CUES =
   /(?:从\s*\d|由\s*\d|增至|基数|分母|去年同期为|上季为|样本量|N\s*=|\d+\s*(?:万|亿|人|家|台|例)\s*(?:增至|提升至|增长到))/i;
 
 const METHODOLOGY_CLAIM_REGEX =
-  /(?:调查显示|调研表明|问卷结果显示|实验表明|临床显示|用户调研|受访者中|显著提升|显著高于|实验组)/;
+  /(?:调查显示|调研表明|问卷结果显示|实验表明|临床显示|用户调研|受访者中|显著提升|显著高于|显著优于|统计显著|实验组|\bp\s*[<＜]\s*0?\.\d+|\bp\s*=\s*0?\.\d+|p\s*值)/i;
 
 const METHODOLOGY_DISCLOSURE_CUES =
-  /(?:样本量|N\s*=|n\s*=|\d+\s*(?:名|位|例|份|家|个样本|人参与)|对照组|基准组|置信区间|p\s*<|统计周期|\d{4}\s*年\s*\d{1,2}\s*月[-–至]\d{1,2}\s*月)/i;
+  /(?:样本量|样本规模|N\s*=|n\s*=|\d+\s*(?:名|位|例|份|家|个样本|人参与|名受试者|名学生)|对照组|基准组|置信区间|统计周期|\d{4}\s*年\s*\d{1,2}\s*月[-–至]\d{1,2}\s*月)/i;
 
 const TIER_RANK: Record<ParsedDocument['tier'], number> = {
   tier0_baseline: 0,
@@ -391,11 +397,29 @@ function runSingleDocRules(
     flushTableGroup(tableGroup);
   }
 
+  const isLegalDoc = genreResult.purpose === 'legal_dispute';
+  const isNewsDoc = genreResult.purpose === 'news_public';
+
+  // 0c. Extended forensic arithmetic checks (horizontal row sums, profit subtraction, ratio formulas, list totals)
+  if (!isPureBaselineRulebook && (rArith || isLegalDoc)) {
+    const effectiveArithRule: RuleDefinition = rArith ?? {
+      id: 'rule:arithmetic-denominator-check',
+      name: '报表与明细算术自洽校验',
+      description: '确定性核验表格、公式与列表分项加总',
+      category: 'arithmetic',
+      defaultSeverity: 'blocker',
+      enabled: true,
+      minMode: 'lite',
+    };
+    out.push(...runExtendedArithmeticChecks(doc, effectiveArithRule, now));
+  }
+
   if (doc.kind === 'csv') {
     return { annotations: out, exemptedLiterarySentences };
   }
 
-  for (const s of doc.sentences) {
+  for (let sIdx = 0; sIdx < doc.sentences.length; sIdx++) {
+    const s = doc.sentences[sIdx];
     // Ignore short table headers / metadata lines and bibliography lines themselves
     if (s.text.length < 8) continue;
     if (bib.hasReferencesSection && s.lineStart >= bib.sectionStartLine) continue;
@@ -482,9 +506,19 @@ function runSingleDocRules(
     if (isPureBaselineRulebook) continue;
 
     // 2. Unverified direct quotes or vague/anonymous echo attributions
-    if (rQuotes && VAGUE_CITATION_REGEX.test(s.text) && !s.hasCitation) {
-      const m = s.text.match(VAGUE_CITATION_REGEX)?.[0] ?? '泛化出处';
-      const isEcho = /(据网传|网传称|自媒体|某(?:权威|知名))/.test(m);
+    const nextSentenceSameLineCited =
+      sIdx + 1 < doc.sentences.length &&
+      doc.sentences[sIdx + 1].lineStart === s.lineStart &&
+      doc.sentences[sIdx + 1].hasCitation;
+    let vagueCitationHit = false;
+    const vagueMatch = rQuotes && !s.hasCitation && !nextSentenceSameLineCited ? s.text.match(VAGUE_CITATION_REGEX) : null;
+    const isMetaQuotedVague =
+      Boolean(vagueMatch) &&
+      new RegExp(`[“"「『\`]${vagueMatch![0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[”"」』\`]`).test(s.text);
+    if (rQuotes && vagueMatch && !isMetaQuotedVague) {
+      vagueCitationHit = true;
+      const m = vagueMatch[0] ?? '泛化出处';
+      const isEcho = /(据网传|网传称|自媒体|某(?:权威|知名)|知情人士|消息人士)/.test(m);
       out.push({
         id: makeAnnotationId(rQuotes.id, doc.path, s.lineStart, s.text),
         ruleId: rQuotes.id,
@@ -502,13 +536,12 @@ function runSingleDocRules(
         citationVerified: false,
         anchor,
         explanation:
-          '该句使用“据史料/研究表明/据网传/《某书》记载”等泛化或匿名背书措辞，但未附具体卷次、作者年份或可点击一手链接，极易隐藏 AI 编造或二手转引失真。',
+          '该句使用“据史料/研究表明/据网传/知情人士称/《某书》记载”等泛化或匿名背书措辞，但未附具体卷次、作者年份或可点击一手链接，建议核对一手来源。',
         evidenceRefs: [],
         suggestedQueries: buildResearchQueries(s.text, 'citation'),
         rewriteOptions: buildDeterministicRewrites(s.text, 'unverified'),
         createdAt: now,
       });
-      continue;
     }
 
     // 3. Missing-denominator growth-rate trap (Executive / Research / Article)
@@ -543,14 +576,28 @@ function runSingleDocRules(
       }
     }
 
-    // 4. Research methodology / statistical disclosure gap
-    if (rMethod && METHODOLOGY_CLAIM_REGEX.test(s.text) && !METHODOLOGY_DISCLOSURE_CUES.test(s.text)) {
-      const mm = s.text.match(METHODOLOGY_CLAIM_REGEX)?.[0] ?? '调研结论';
+    // 4. Research methodology / statistical disclosure gap (P0-4: p-value explicitly requires sample size N!)
+    const isPValueClaim = /(?:\bp\s*[<＜=]\s*0?\.\d+|p\s*值|统计显著)/i.test(s.text);
+    const nearbyMethodCtx = [doc.lines[s.lineStart - 2] ?? '', s.text, doc.lines[s.lineStart] ?? ''].join(' ');
+    const hasSampleSizeCue =
+      /(?:样本量|样本规模|\b[Nn]\s*=\s*\d+|\d+\s*(?:名|位|例|份|家|个样本|人参与|名受试者|名学生|名参与者|人样本))/i.test(
+        nearbyMethodCtx
+      );
+    const methodGapTriggered = isPValueClaim
+      ? !hasSampleSizeCue
+      : METHODOLOGY_CLAIM_REGEX.test(s.text) && !METHODOLOGY_DISCLOSURE_CUES.test(nearbyMethodCtx);
+
+    if (rMethod && methodGapTriggered) {
+      const mm = s.text.match(METHODOLOGY_CLAIM_REGEX)?.[0] ?? '统计显著性/调研结论';
       out.push({
         id: makeAnnotationId(rMethod.id, doc.path, s.lineStart, `method-${mm}`),
         ruleId: rMethod.id,
-        title: `科研/调研口径缺项（缺样本量/时间窗/对照组）：「${mm}」`,
-        marginNote: `🧪 「${mm}」缺样本量与时间窗：无法评估统计显著性`,
+        title: isPValueClaim
+          ? `统计显著性缺样本量披露：「${mm}」`
+          : `科研/调研口径缺项（缺样本量/时间窗/对照组）：「${mm}」`,
+        marginNote: isPValueClaim
+          ? `🧪 报告了「${mm}」却未披露样本量 N：无法评估统计功效`
+          : `🧪 「${mm}」缺样本量与时间窗：无法评估统计显著性`,
         status: 'unverified',
         severity: rMethod.defaultSeverity,
         category: 'provenance',
@@ -558,7 +605,9 @@ function runSingleDocRules(
         verificationLayer: 'L1_deterministic',
         register,
         anchor,
-        explanation: `句中给出调研或实验结论（「${mm}」），但未披露样本规模（N）、采集时间窗口或对照组设定，难以独立复现或判断偏差。`,
+        explanation: isPValueClaim
+          ? `句中报告了统计显著性指标（「${mm}」），但同句及相邻上下文未披露样本量（N / 受试人数 / 样本数）。脱离样本量无法判断效应稳定性与统计功效。`
+          : `句中给出调研或实验结论（「${mm}」），但未披露样本规模（N）、采集时间窗口或对照组设定，难以独立复现或判断偏差。`,
         evidenceRefs: [],
         suggestedQueries: buildResearchQueries(s.text, 'citation'),
         rewriteOptions: buildDeterministicRewrites(
@@ -601,9 +650,15 @@ function runSingleDocRules(
       /(?:偏离|等于|之和|总和|加总|合计|不等于|≠|!=|sum|total|add up)[^。，；]{0,16}100%/i.test(text);
 
     // 6. Unverified specific dates, stats, percentages, or statute titles
-    if (rDates && HARD_DATE_OR_STAT_REGEX.test(s.text) && !s.hasCitation) {
+    //    (P1-3: Skip academic external-citation spam on legal filings whose evidence lives in internal exhibit lists;
+    //     P2-2: Reduce benign recent dateline-year noise on news reports.)
+    if (rDates && !isLegalDoc && !vagueCitationHit && HARD_DATE_OR_STAT_REGEX.test(s.text) && !s.hasCitation) {
       const m = s.text.match(HARD_DATE_OR_STAT_REGEX)?.[0] ?? '具体数据/年代';
-      if (!isMathSum100(m, s.text)) {
+      const isBenignNewsDateline =
+        isNewsDoc &&
+        /^(?:202\d)\s*年(?:\d{1,2}月(?:\d{1,2}日)?)?$/.test(m) &&
+        !/(?:\d+(?:\.\d+)?%|\d{1,3}(?:,\d{3})+)/.test(s.text);
+      if (!isMathSum100(m, s.text) && !isBenignNewsDateline) {
         out.push({
           id: makeAnnotationId(rDates.id, doc.path, s.lineStart, s.text),
           ruleId: rDates.id,
@@ -835,6 +890,21 @@ function runSingleDocRules(
         });
       }
     }
+  }
+
+  // 12. Extended intra-document monetary/base/budget consistency (L04) & evidence-list closure (L03)
+  if (!isPureBaselineRulebook && (rInternal || isLegalDoc)) {
+    const effectiveInternalRule: RuleDefinition = rInternal ?? {
+      id: 'rule:internal-consistency',
+      name: '文内自洽校验',
+      description: '校验文内同一口径数值与证据目录一致性',
+      category: 'consistency',
+      defaultSeverity: 'high',
+      enabled: true,
+      minMode: 'lite',
+    };
+    out.push(...runInternalMetricConsistencyChecks(doc, effectiveInternalRule, now));
+    out.push(...runEvidenceListClosureChecks(doc, effectiveInternalRule, now));
   }
 
   return { annotations: out, exemptedLiterarySentences };
@@ -1555,10 +1625,107 @@ export async function* inspectDocumentsStream(
   // Deduplicate annotations by id
   const deduped: AnnotationItem[] = [];
   const seenIds = new Set<string>();
-  for (const a of allAnnotations) {
-    if (seenIds.has(a.id)) continue;
+  const pushDeduped = (a: AnnotationItem) => {
+    if (seenIds.has(a.id)) return;
     seenIds.add(a.id);
     deduped.push(a);
+  };
+  for (const a of allAnnotations) pushDeduped(a);
+
+  // Build cross-document comparisons & promote diverged shared table metrics / named metrics / completion tensions (P2-1, M01-M04)
+  const crossDocComparisons = buildCrossDocumentComparisons(sortedDocs, deduped);
+  const textDocsCount = sortedDocs.filter((d) => d.kind !== 'image').length;
+  const rCrossMetric =
+    isRuleEnabled(activeRules, 'rule:asset-id-consistency') ??
+    isRuleEnabled(activeRules, 'rule:internal-consistency');
+  if (textDocsCount >= 2 && (rCrossMetric || options.mode === 'full')) {
+    const effectiveCrossRule: RuleDefinition = rCrossMetric ?? {
+      id: 'rule:asset-id-consistency',
+      name: '跨文件指标与表格口径一致性校验',
+      description: '自动比对多文件共享表格主键、核心指标与完工状态冲突',
+      category: 'consistency',
+      defaultSeverity: 'high',
+      enabled: true,
+      minMode: 'full',
+    };
+    const xRes = runGenericCrossDocConsistencyChecks(sortedDocs, crossDocComparisons, effectiveCrossRule, now);
+    for (const a of xRes.annotations) {
+      pushDeduped(a);
+      yield { type: 'annotation', stage: 'baseline_cross_check', payload: a };
+    }
+    crossDocComparisons.push(...xRes.extraComparisons);
+  }
+
+  const firstTextDoc = sortedDocs.find((d) => d.kind !== 'image') ?? sortedDocs[0];
+  const makeDocLevelAnchor = (quote: string) => {
+    const fp = firstTextDoc?.path ?? 'document';
+    const firstLine = firstTextDoc?.lines.find((l) => l.trim().length > 0) ?? quote;
+    const lineNum = firstTextDoc ? Math.max(1, firstTextDoc.lines.indexOf(firstLine) + 1) : 1;
+    const charIdx = firstTextDoc ? Math.max(0, firstTextDoc.normalizedText.indexOf(firstLine)) : 0;
+    return firstTextDoc
+      ? buildTextAnchor(
+          fp,
+          firstTextDoc.normalizedText,
+          firstTextDoc.lines,
+          0,
+          charIdx,
+          charIdx + firstLine.length,
+          firstLine.trim().slice(0, 140) || quote
+        )
+      : {
+          anchorId: `anc_${stableHash(`${fp}:${quote}`)}`,
+          filePath: fp,
+          blockIndex: 0,
+          lineStart: lineNum,
+          lineEnd: lineNum,
+          charStart: 0,
+          charEnd: quote.length,
+          prefix: '',
+          exactQuote: quote,
+          suffix: '',
+        };
+  };
+
+  // Surface any non-fatal file load warnings (e.g. skipped malformed PDF in multi-file scan, AC-01)
+  for (const lw of options.loadWarnings ?? []) {
+    pushDeduped({
+      id: makeAnnotationId('rule:file-load-warning', firstTextDoc?.path ?? 'workspace', 1, lw),
+      ruleId: 'rule:file-load-warning',
+      title: '部分文件解析失败（已隔离跳过，未覆盖该文件）',
+      marginNote: '⚠️ 存在未能解析的文件：结果不含该文件核验',
+      status: 'unknown',
+      severity: 'medium',
+      category: 'delivery',
+      origin: 'deterministic',
+      verificationLayer: 'L1_deterministic',
+      anchor: makeDocLevelAnchor(lw.slice(0, 120)),
+      explanation: lw,
+      evidenceRefs: [],
+      suggestedQueries: [],
+      rewriteOptions: [],
+      createdAt: now,
+    });
+  }
+
+  // Surface explicit unsupported-domain guard (e.g. legal arbitration filings, P1-3 / AC-08)
+  if (genreResult.unsupportedDomainNotice) {
+    pushDeduped({
+      id: makeAnnotationId('rule:unsupported-domain-guard', firstTextDoc?.path ?? 'document', 1, genreResult.purpose ?? 'domain'),
+      ruleId: 'rule:unsupported-domain-guard',
+      title: `适用范围提示：${genreResult.purposeLabel ?? '特殊专业文书'}（仅完成基础算术与结构校验）`,
+      marginNote: '🛡️ 超出离线核验主适用范围：不替代专业人工判断',
+      status: 'unknown',
+      severity: 'info',
+      category: 'epistemic',
+      origin: 'deterministic',
+      verificationLayer: 'L1_deterministic',
+      anchor: makeDocLevelAnchor(genreResult.purposeLabel ?? '适用范围提示'),
+      explanation: genreResult.unsupportedDomainNotice,
+      evidenceRefs: [],
+      suggestedQueries: [],
+      rewriteOptions: [],
+      createdAt: now,
+    });
   }
 
   // Attach any pre-existing exoskeleton patches
@@ -1568,6 +1735,59 @@ export async function* inspectDocumentsStream(
       const targetAnn = deduped.find((a) => a.id === patch.targetAnnotationId);
       if (targetAnn) targetAnn.patchId = patch.id;
     }
+  }
+
+  // Honest PASS Guard (P0-5 / AC-05):
+  // Never emit a silent comforting PASS on a substantive document that has 0 grounded verified claims
+  // and 0 actionable findings (e.g., all citations unverified offline, or complex doc outside rule patterns).
+  const totalTextChars = sortedDocs
+    .filter((d) => d.kind !== 'image')
+    .reduce((acc, d) => acc + d.normalizedText.trim().length, 0);
+  const totalSentencesCount = sortedDocs
+    .filter((d) => d.kind !== 'image')
+    .reduce((acc, d) => acc + d.sentences.length, 0);
+  const preActionableCount = deduped.filter((a) => a.status !== 'verified').length;
+  const preGroundedVerifiedCount = deduped.filter(
+    (a) => a.status === 'verified' && a.sourceState !== 'cited_unverified' && a.citationVerified !== false
+  ).length;
+  const preCitedPendingCount = deduped.filter(
+    (a) => a.status === 'verified' && (a.sourceState === 'cited_unverified' || a.citationVerified === false)
+  ).length;
+
+  if (
+    totalTextChars >= 60 &&
+    totalSentencesCount >= 2 &&
+    preActionableCount === 0 &&
+    preGroundedVerifiedCount === 0 &&
+    !options.verifyLive
+  ) {
+    const guardExplanation =
+      preCitedPendingCount > 0
+        ? `全文检测到 ${preCitedPendingCount} 处引用形式，但尚未执行联网来源核验（cited_unverified）。为防止把“仅附出处形式”误判为“已证实通过”，离线模式下保留为「建议复核」，请点击「联网查证来源」或人工核对原文。`
+        : '当前离线确定性规则在该材料中未检出硬冲突，但也未找到可回溯的本地/公开实证出处（0 条已核实依据）。为防止“未覆盖却误报通过”，结论保守保持为「建议复核」，请结合人工专业判断或补充对照基准文件。';
+    pushDeduped({
+      id: makeAnnotationId('rule:coverage-insufficiency-guard', firstTextDoc?.path ?? 'document', 1, 'zero-grounded'),
+      ruleId: 'rule:coverage-insufficiency-guard',
+      title:
+        preCitedPendingCount > 0
+          ? '引用尚未联网核验（不能仅凭引用格式签发通过）'
+          : '零核实依据覆盖提醒（未检出硬伤不等于内容已证实）',
+      marginNote:
+        preCitedPendingCount > 0
+          ? '🔎 仅附出处未联网核验：请开启「联网查证来源」后再定论'
+          : '🔎 0 条已核实依据：未发现硬伤不代表全文可靠，建议人工把关',
+      status: 'unknown',
+      severity: 'info',
+      category: 'epistemic',
+      origin: 'deterministic',
+      verificationLayer: 'L1_deterministic',
+      anchor: makeDocLevelAnchor(guardExplanation.slice(0, 90)),
+      explanation: guardExplanation,
+      evidenceRefs: [],
+      suggestedQueries: [],
+      rewriteOptions: [],
+      createdAt: now,
+    });
   }
 
   const scholarSummary = buildScholarSummary({
@@ -1583,8 +1803,11 @@ export async function* inspectDocumentsStream(
 
   // Build honest, mandatory Coverage & Blindspot declaration (plain-language wording aligned with V0.4 UI)
   const checkedScopes: string[] = [
-    `本地自动核算与规则检查：文体与修辞保护（${genreResult.genreLabel}${genreResult.rhetoricExemptionActive ? ' · 已保护文学修辞' : ''}）、来源可靠度初评、引文编号闭环、表格加总/占比与文内前后一致检查（共覆盖 ${parsedDocs.filter((d) => d.kind !== 'image').length} 份文本文档）`,
+    `本地自动核算与规则检查：文体与用途识别（${genreResult.genreLabel}${genreResult.purposeLabel ? ` · ${genreResult.purposeLabel}` : ''}${genreResult.rhetoricExemptionActive ? ' · 已保护纯文学修辞' : ''}）、来源可靠度初评、引文与证据编号闭环、表格/利润/比率/列表算术验算与文内前后一致检查（共覆盖 ${textDocsCount} 份文本文档）`,
   ];
+  if (textDocsCount >= 2) {
+    checkedScopes.push(`跨文件口径一致性比对（覆盖 ${textDocsCount} 份文本文档的共享表格主键、核心指标与完工状态）`);
+  }
   if (imageForensics.length > 0) {
     checkedScopes.push(`图片元数据读取（PNG/EXIF/XMP/IPTC/C2PA 容器声明提取，覆盖 ${imageForensics.length} 张图片；未执行 CA 证书密码学验签）`);
   }
@@ -1593,6 +1816,12 @@ export async function* inspectDocumentsStream(
   }
 
   const uncheckedBlindSpots: string[] = [];
+  for (const lw of options.loadWarnings ?? []) {
+    uncheckedBlindSpots.push(lw);
+  }
+  if (genreResult.unsupportedDomainNotice) {
+    uncheckedBlindSpots.push(genreResult.unsupportedDomainNotice);
+  }
   if (!options.verifyLive && !options.byok?.enableWebGrounding) {
     uncheckedBlindSpots.push('尚未执行免费公开库联网查证：文内文献/DOI/网页链接仅完成离线结构与来源初评，点击「联网查证来源」即可免配置核查公开学术库（含撤稿检测）与链接存活。');
   }
@@ -1628,11 +1857,10 @@ export async function* inspectDocumentsStream(
           hasMultipleDocs: documents.length > 1,
           hasImages: imageDocs.length > 0,
         });
-  const crossDocComparisons = buildCrossDocumentComparisons(sortedDocs, deduped);
 
   let report: InspectionReport = {
     schemaVersion: '0.4.0',
-    toolVersion: '0.4.0',
+    toolVersion: '0.4.1',
     reportId: `rep_${stableHash(`${now}:${documents.map((d) => d.path).join('|')}`)}`,
     generatedAt: now,
     mode: options.mode,

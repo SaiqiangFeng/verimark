@@ -2,7 +2,7 @@
 
 | 文档编号 | 版本 | 更新日期 | 状态 | 权威层级 |
 |---|---|---|---|---|
-| `DOC-05` | `v0.4.0` | 2026-12-17 | 生效中 | L5 · 验收与回归基准 |
+| `DOC-05` | `v0.4.1` | 2026-12-17 | 生效中 | L5 · 验收与回归基准 |
 
 本文件是 VeriMark 的权威需求追踪与测试规范，由 `verimark self-check` 实时扫描核验实现文件映射。状态仅依据实际代码与已执行测试结果填写，严禁提前勾选未验证项。
 
@@ -43,11 +43,23 @@
 | `V04-C03` | 概率校准与选择性风险评估工具链（Brier Score、Log Loss、ECE、Reliability Diagram 分桶、Selective Risk/Coverage 曲线与模型迁移对比） | P1 | 已实现并测试 | `packages/core/src/calibration.ts`, `docs/DECISION-ENGINE.md`, `tests/decision-engine.test.ts` |
 | `V04-C04` | 按需 L4 智能升级路由（仅对高风险/低置信升级断言聚焦送审，零升级断言时跳过高成本深度生成调用） | P1 | 已实现并测试 | `packages/core/src/byok-client.ts`, `packages/cli/src/server.ts`, `tests/decision-engine.test.ts` |
 
+---
+
+## 四、V0.4.1（RWBV-1.1 诊断整改与能力边界诚实化）追踪表
+
+| 需求编号 | 需求目标 | 优先级 | 当前状态 | 预期实现与测试载体 |
+|---|---|---|---|---|
+| `V04-D01` | Node 20 PDF 兼容性垫片（`Promise.withResolvers` / `URL.parse`）、多文件目录单份解析失败容错隔离、`--verify-live` 盲区文案清理，及 Crossref `updated-by` + OpenAlex `is_retracted` 双重撤稿检出 | P0 | 已实现并测试 | `packages/cli/src/pdf-reader.ts`, `packages/cli/src/fs-loader.ts`, `packages/cli/src/index.ts`, `packages/core/src/live-verifier.ts`, `tests/rwbv11-rectification.test.ts` |
+| `V04-D02` | `PASS` 诚实化护栏（`rule:coverage-insufficiency-guard` 防零核实依据静默通过）与文档用途/不支持领域识别（`legal_dispute` 法律争议文书免学术外链误报并明示不替代律师判断） | P0 | 已实现并测试 | `packages/core/src/genre.ts`, `packages/core/src/deterministic-engine.ts`, `packages/core/src/types.ts`, `tests/rwbv11-rectification.test.ts` |
+| `V04-D03` | 扩展财务与明细算术硬验算（横向行合计、表内与正文利润减法平衡、显式毛利率/净利率/增长率公式复算、列表与行内加总）及文内基数一致/证据目录闭环 | P0 | 已实现并测试 | `packages/core/src/forensic-checks.ts`, `packages/core/src/deterministic-engine.ts`, `tests/rwbv11-rectification.test.ts` |
+| `V04-D04` | 修复 `p < 0.01` 统计显著性缺样本量逻辑反置缺陷；精准收窄修辞豁免防止新闻/营销无源断言与绝对化漏网；将泛化背书（“研究表明”）回调为 `high`（`NEEDS_HUMAN`）避免过严 `FAIL` | P0 | 已实现并测试 | `packages/core/src/deterministic-engine.ts`, `packages/core/src/genre.ts`, `packages/core/src/profiles.ts`, `profiles/academic-homework.json`, `profiles/research-dossier.json`, `tests/rwbv11-rectification.test.ts` |
+| `V04-D05` | 通用跨文件一致性升级（按匹配列头比对共享表格数值/状态差异、跨文件同名核心指标与完工状态矛盾检测）及开放 `.docx`/`.pdf` 示例夹具 | P1 | 已实现并测试 | `packages/core/src/forensic-checks.ts`, `packages/core/src/deterministic-engine.ts`, `examples/sample-office-formats/q4-demo-brief.docx`, `examples/sample-office-formats/paper-demo-snippet.pdf`, `tests/rwbv11-rectification.test.ts` |
+
 > 历史需求 `SPEC-01` ~ `SPEC-24` 继续完整保留于 [archive/SPEC-v0.1.md](archive/SPEC-v0.1.md)、[archive/SPEC-v0.2.md](archive/SPEC-v0.2.md) 与 [archive/SPEC-v0.3.md](archive/SPEC-v0.3.md)，并由 `verimark self-check` 自动回归核验向后兼容。
 
 ---
 
-## 四、V0.5 明确预留项（未实施，绝不提前宣称）
+## 五、V0.5 明确预留项（未实施，绝不提前宣称）
 
 | 规划编号 | 目标 | 阶段 | 当前状态 |
 |---|---|---|---|

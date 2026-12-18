@@ -2,11 +2,22 @@
 
 | 文档编号 | 版本 | 更新日期 | 状态 | 权威层级 |
 |---|---|---|---|---|
-| `DOC-06` | `v0.4.0` | 2026-12-17 | 生效中 | L6 · 变更与透明披露 |
+| `DOC-06` | `v0.4.1` | 2026-12-17 | 生效中 | L6 · 变更与透明披露 |
 
 ---
 
 ## 一、版本变更记录（Changelog）
+
+### `v0.4.1`（2026-12-17 · RWBV-1.1 诊断整改：Node 20 PDF 兼容、PASS 诚实化、财务公式验算与跨文件一致性）
+- **P0 工程兼容与联网核验修复**：
+  - 在 [`packages/cli/src/pdf-reader.ts`](../packages/cli/src/pdf-reader.ts) 中新增 ES2024 `Promise.withResolvers` / `URL.parse` 垫片，彻底修复 Node 20 环境下 `pdfjs-dist` 解析崩溃问题；并在 [`packages/cli/src/fs-loader.ts`](../packages/cli/src/fs-loader.ts) 中隔离多文件扫描时的单份解析异常，写入盲区声明而不中断其余文件核验。
+  - 修复 [`packages/core/src/live-verifier.ts`](../packages/core/src/live-verifier.ts) 执行 `--verify-live` 后仍残留旧版盲区文案的问题；补齐 Crossref `updated-by` 撤稿字段解析，并新增 OpenAlex DOI `is_retracted` 二次交叉查验。
+- **`PASS` 诚实化治理与文档用途防错配**：
+  - 新增 [`detectDocumentPurpose`](../packages/core/src/genre.ts) 与 `rule:coverage-insufficiency-guard` / `rule:unsupported-domain-guard`：对零核实依据或仅附未核验出处的实质文档禁止静默输出 `PASS`，诚实保留为 `NEEDS_HUMAN`；识别法律争议/仲裁类文书时，明示不替代律师判断并停止对当事人日期/金额/法条的学术外链误报。
+- **财务/列表算术、统计口径、修辞豁免与跨文件一致性升级**：
+  - 新增 [`packages/core/src/forensic-checks.ts`](../packages/core/src/forensic-checks.ts)，补齐表格横向行合计、表内与正文利润减法公式（`营收 - 成本 = 利润`）、显式毛利率/净利率/增长率公式复算、列表与行内显式加总、文内金额基数一致性、证据目录编号与页码范围闭环，以及按匹配列头比对的通用跨文件表格/指标/完工状态冲突检测。
+  - 修复 [`packages/core/src/deterministic-engine.ts`](../packages/core/src/deterministic-engine.ts) 中 `p < 0.01` 被误纳入方法论豁免列表的逻辑反置缺陷；精准收窄新闻/评论体修辞豁免防止模糊信源与极端断言逃逸；将学术/科研模板中泛化背书（“研究表明”）从 `blocker` 回调为 `high`（`NEEDS_HUMAN`），同步更新 `profiles/*.json`。
+  - 新增最小开放格式示例夹具 [`examples/sample-office-formats/`](../examples/sample-office-formats/)（`.docx` + `.pdf`）及 9 组正反例回归测试 [`tests/rwbv11-rectification.test.ts`](../tests/rwbv11-rectification.test.ts)。
 
 ### `v0.4.0`（2026-12-17 · 安全治理地基 + 六大任务组合 + 单篇速审/项目审计 + 中学生可读默认界面 + 可选概率分流决策引擎）
 - **阶段 C · 可选概率分流与确定性决策引擎（VeriMark Decision Engine）**：

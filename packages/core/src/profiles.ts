@@ -198,7 +198,7 @@ export const BUILTIN_PROFILES: Record<ProfileId, InspectionProfile> = {
     rules: customizeRules({
       'rule:bibliography-integrity': { enabled: true, defaultSeverity: 'blocker' },
       'rule:unverified-dates-stats': { enabled: true, defaultSeverity: 'high' },
-      'rule:unverified-quotes-citations': { enabled: true, defaultSeverity: 'blocker' },
+      'rule:unverified-quotes-citations': { enabled: true, defaultSeverity: 'high' },
       'rule:ai-template-vs-thinking': { enabled: true, defaultSeverity: 'medium' },
       'rule:research-methodology-gap': { enabled: true, defaultSeverity: 'medium' },
       'rule:absolutist-exaggeration': { enabled: true, defaultSeverity: 'high' },
@@ -216,7 +216,7 @@ export const BUILTIN_PROFILES: Record<ProfileId, InspectionProfile> = {
       'rule:research-methodology-gap': { enabled: true, defaultSeverity: 'high' },
       'rule:arithmetic-denominator-check': { enabled: true, defaultSeverity: 'high' },
       'rule:unverified-dates-stats': { enabled: true, defaultSeverity: 'high' },
-      'rule:unverified-quotes-citations': { enabled: true, defaultSeverity: 'blocker' },
+      'rule:unverified-quotes-citations': { enabled: true, defaultSeverity: 'high' },
       'rule:internal-consistency': { enabled: true, defaultSeverity: 'high' },
       'rule:missing-refs-blindspots': { enabled: true, minMode: 'lite', defaultSeverity: 'high' },
     }),

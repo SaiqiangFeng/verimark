@@ -1,7 +1,7 @@
 # VeriMark
 
 > **让每一份重要材料，都经得起认真审阅。**
-> **VeriMark v0.4.0** 是一款面向 AI 时代高密度材料的**非破坏性审校红笔手稿（Proof-Sheet）与验真外骨骼**——不修改原件，即可为文章、学生作业、科研资料、管理汇报、网页、Word (`.docx`)、PDF、图片及多文件项目包叠加清晰的核验批注、来源可靠度分布、跨文件对照表、审阅行动清单与安全改写建议。
+> **VeriMark v0.4.1** 是一款面向 AI 时代高密度材料的**非破坏性审校红笔手稿（Proof-Sheet）与验真外骨骼**——不修改原件，即可为文章、学生作业、科研资料、管理汇报、网页、Word (`.docx`)、PDF、图片及多文件项目包叠加清晰的核验批注、来源可靠度分布、跨文件对照表、审阅行动清单与安全改写建议。
 
 ---
 
@@ -14,13 +14,23 @@
 
 **VeriMark 的解法：先让人看懂，再让人信服——把“发现问题 → 找到依据 → 完成审阅”外置为可追溯、不篡改原件的审校外骨骼。**
 
-| 维度 | 传统 AI 检测 / 人工通读 | VeriMark v0.4.0 审校方案 |
+| 维度 | 传统 AI 检测 / 人工通读 | VeriMark v0.4.1 审校方案 |
 |---|---|---|
-| **结论诚实度** | 伪精确 0–100 分或玄学 AI% | 严格三态结论（**通过** `PASS` / **建议复核** `NEEDS_HUMAN` / **严重问题** `FAIL`），明确区分「已核实」与「仅附出处·待核验」，绝不虚构综合分 |
-| **双工作流边界** | 单篇与复杂工程混为一谈 | **单篇速审（`quick_review`）** 独立完整不残缺；**项目审计（`project_audit`）** 聚焦多文件指标对照、基准红线回扫、真人签核与下游防踩坑 |
+| **结论诚实度** | 伪精确 0–100 分或玄学 AI% | 严格三态结论（**通过** `PASS` / **建议复核** `NEEDS_HUMAN` / **严重问题** `FAIL`），零核实依据或领域不适配时绝不静默签发 `PASS`，明确区分「已核实」与「仅附出处·待核验」 |
+| **双工作流边界** | 单篇与复杂工程混为一谈 | **单篇速审（`quick_review`）** 独立完整不残缺；**项目审计（`project_audit`）** 聚焦跨文件表格/指标/完工状态对照、基准红线回扫、真人签核与下游防踩坑 |
 | **按任务自由组合** | 固定模板难以覆盖交叉需求 | **6 项正交审查任务**自由开关（核对事实 / 核对数据 / 核对来源 / 检查前后一致 / 发现潜在风险 / 检查交付完整），7 套场景作为快捷预设保留兼容 |
 | **中学生可读界面** | 满屏内部缩写与工程术语 | 默认界面全程自然中文，每条卡片直答四个核心问题（哪里有问题 / 为什么值得注意 / 依据与来源状态 / 建议怎么处理）；专业代号与审计字段收纳于「查看技术核验明细」折叠区 |
 | **审阅闭环与交付** | 看完告警无处落地 | 内置**审阅行动清单**（待处理 / 人工已核实 / 已挂补丁 / 已接受风险），原件零改动一键另存 **Word 原生批注（`.docx`）**、**PDF 原生便签（`.pdf`）**、眉批 Markdown、离线 HTML 与开放账本 |
+
+---
+
+## 诚实能力边界（哪些可信赖，哪些明确不做）
+
+基于公开测试与已知限制复核（详见 [docs/CHANGELOG-AND-LIMITATIONS.md](docs/CHANGELOG-AND-LIMITATIONS.md)），VeriMark 坚持透明划界：
+
+- **可信赖的确定性初筛**：参考文献 `[n]` 闭环、Crossref DOI 404 假文献识别、Crossref `updated-by` + OpenAlex `is_retracted` 已登记撤稿检测、表格纵向/横向合计与构成占比偏离 100%、利润减法与毛利率/增长率公式复算、列表加总与文内基数矛盾、统计学 `p` 值缺样本量提醒、跨文件共享表格/核心指标/完工状态冲突，以及图片二进制元数据声明提取。
+- **须人工或可选模型复核**：泛化背书（“研究表明”）、真实来源正文是否真正支持作者观点（`source_exists` ≠ `source_supports`）、写作套话信号、复杂语义论证偏差。
+- **明确不在当前能力范围内（绝不冒充可查）**：下载期刊补充材料 Excel 查公式残留、学术图像查重、知网（CNKI）等闭源中文数据库检索、离线无 DOI 假判例真伪裁决、法律请求成立性与合同/医保条款效力审查、C2PA CA 证书链密码学验签及扫描版图片 PDF 的 OCR。
 
 ---
 
@@ -28,8 +38,8 @@
 
 VeriMark 在轻量化架构内扎实落地多项事实核查、数字溯源与工程安全标准（完整规范见 [docs/README.md](docs/README.md)、[docs/EVIDENCE-AND-RULES.md](docs/EVIDENCE-AND-RULES.md) 与 [docs/ARCHITECTURE-AND-SECURITY.md](docs/ARCHITECTURE-AND-SECURITY.md)）：
 
-1. **学术撤稿与真伪文献联网查证（Crossref / OpenAlex / arXiv）**：免费免配置直连公开学术库，揪出 AI 编造的假 DOI 与悬空引文 `[n]`，主动解析 Crossref `update-to` / `is-retracted-by` 与 OpenAlex `is_retracted` 撤稿标记，并严格区分「仅附出处待核验（`cited_unverified`）」「来源存在（`source_exists`）」与「已核实支持（`source_supports`）」。
-2. **逐句核对拆解与报表法务级验算**：按句粒度拆解文档的可核查陈述（已核实 / 仅附出处待核验 / 缺出处待核 / 存在冲突 / 修辞豁免），并自动对表格合计行加总误差与**构成占比之和偏离 100%** 进行确定性硬核验。
+1. **学术撤稿与真伪文献联网查证（Crossref / OpenAlex / arXiv）**：免费免配置直连公开学术库，揪出 AI 编造的假 DOI 与悬空引文 `[n]`，联合解析 Crossref `updated-by` / `update-to` / `is-retracted-by` 与 OpenAlex `is_retracted` 撤稿标记，并严格区分「仅附出处待核验（`cited_unverified`）」「来源存在（`source_exists`）」与「已核实支持（`source_supports`）」。
+2. **逐句核对拆解与报表法务级验算**：按句粒度拆解文档的可核查陈述（已核实 / 仅附出处待核验 / 缺出处待核 / 存在冲突 / 修辞豁免），并自动对表格纵横合计、**构成占比之和偏离 100%**、利润减法公式、比率公式与列表加总执行确定性硬核验。
 3. **三步查证线索（SIFT 框架）**：每条待核批注均生成结构化「三步查证线索」（1. 查来源背景 / 2. 找独立报道 / 3. 追原始出处），帮助审阅者直达一手原典而非困在二手转述回声室。
 4. **IPTC `DigitalSourceType` 与 C2PA JUMBF 二进制元数据提取**：解析 PNG `caBX` / `tEXt` / `iTXt`、JPEG EXIF 与 XMP 元数据，识别 AI 生图参数与相机 EXIF，并显式标明核验深度（当前仅提取元数据/容器声明，未执行 CA 密码学验签）。
 5. **W3C Web Annotation 锚点与 P0 工程安全防护**：采用标准 `TextQuoteSelector` + 轻量 PROV-O 核验记录；联网抓取与查证全程启用手动逐跳防 SSRF 重定向校验、DNS 实解 IPv4/IPv6 内网拦截、流式响应体上限熔断、自带模型密钥脱敏与 `.docx` 防压缩炸弹保护。
@@ -38,20 +48,20 @@ VeriMark 在轻量化架构内扎实落地多项事实核查、数字溯源与�
 
 ## 快捷场景预设与六大审查任务
 
-既可以直接勾选 6 项审查任务（`fact_check` / `data_check` / `source_check` / `consistency_check` / `risk_review` / `delivery_review`），也可以使用 7 套快捷场景预设（[profiles/](profiles/)）一键带出推荐组合：
+既可以直接勾选 6 项审查任务（`fact_check` / `data_check` / `source_check` / `consistency_check` / `risk_review` / `delivery_review`），也可以使用 7 套快捷场景预设（[profiles/](profiles/)）一键带出推荐组合（涵盖高频刚需场景：学生交作业前自检、中层管理者周报/立项核查、内容编辑初审，以及教授/科研员/项目审计场景）：
 
 | 审阅场景 | 快捷预设（[profiles/](profiles/)） | 核心抓手与审校输出 |
 |---|---|---|
-| **教授审学生作业** | `academic-homework` | 引文编号闭环 + Crossref/OpenAlex 撤稿与假 DOI 查证 + **自主思考锚点 vs 套话信号对照** + 口试追问提纲 |
-| **高管审季度汇报** | `executive-report` | 表格分项加总与占比之和硬验算 + 缺分母高增长陷阱（见 [q4-exec-briefing.md](examples/sample-executive-deck/q4-exec-briefing.md)）+ 计划冒充完成 + 会上 Top 3 追问 |
-| **科研员查资料** | `research-dossier` | **来源可靠度分布**（一手原典 vs 匿名转述回声预警）+ 样本量/时间窗/对照组缺项核查 + 三步查证线索 |
-| **文章阅读与项目审计** | `article-essay` / `aigc-creative` / `software-delivery` | 文学修辞自动保护 + Chrome 网页原地批注 + 多文件指标与红线对照 + 图片元数据检查与规格对齐 |
+| **学生自检 / 教授审作业** | `academic-homework` | 引文编号闭环 + Crossref/OpenAlex 撤稿与假 DOI 查证 + 统计 `p` 值缺样本量提醒 + **自主思考锚点 vs 套话信号对照** + 答辩/口试追问 |
+| **周报审核 / 高管审汇报** | `executive-report` | 表格纵横加总、占比之和、利润/比率公式与列表加总硬验算（见 [q4-exec-briefing.md](examples/sample-executive-deck/q4-exec-briefing.md)）+ 缺分母高增长陷阱 + 计划冒充完成 + 会上 Top 3 追问 |
+| **科研资料查证** | `research-dossier` | **来源可靠度分布**（一手原典 vs 匿名转述回声预警）+ 样本量/时间窗/对照组缺项核查 + 三步查证线索 |
+| **编辑审稿与项目审计** | `article-essay` / `aigc-creative` / `software-delivery` | 精准区分纯文学比喻与新闻无源事实 + Chrome 网页原地批注 + 跨文件表格/指标/完工状态对照 + 图片元数据检查与规格对齐 |
 
 ---
 
 ## 快速开始
 
-需要 Node.js >= 20。
+需要 Node.js >= 20（含 Node 20 LTS 与 Node 22 LTS）。
 
 ```bash
 npm install
@@ -79,9 +89,9 @@ node packages/cli/dist/index.js inspect examples/sample-executive-deck/q4-exec-b
 # 开启免费公开库联网查证（Crossref/OpenAlex 撤稿检测 + arXiv + URL 存活）
 node packages/cli/dist/index.js inspect examples/sample-student-homework/student-essay.md --verify-live
 
-# 审查 Word (.docx) 或 PDF (.pdf) 并另存带原生批注的副本（原件零改动）
-node packages/cli/dist/index.js inspect report.docx --export-annotated
-node packages/cli/dist/index.js inspect paper.pdf --profile academic-homework --verify-live --export-annotated
+# 审查仓库自带的开放 Word (.docx) 或 PDF (.pdf) 示例并另存带原生批注的副本（原件零改动）
+node packages/cli/dist/index.js inspect examples/sample-office-formats/q4-demo-brief.docx --profile executive-report --export-annotated
+node packages/cli/dist/index.js inspect examples/sample-office-formats/paper-demo-snippet.pdf --profile academic-homework --export-annotated
 
 # 项目审计模式：多文档口径对照 + 基准红线回扫 + 图片元数据检查
 node packages/cli/dist/index.js inspect examples/sample-aigc --mode full --profile aigc-creative --out /tmp/demo-full
