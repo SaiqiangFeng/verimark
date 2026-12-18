@@ -25,26 +25,69 @@ function escapeXml(str: string): string {
 
 function extractParagraphPlainText(pXml: string): string {
   const parts: string[] = [];
-  const tokenRegex = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:tab\s*\/>|<w:br\s*\/>/g;
+  const tokenRegex =
+    /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:tab\s*\/>|<w:br\s*\/>|<w:footnoteReference\b[^>]*w:id=["'](\d+)["'][^>]*\/>|<w:endnoteReference\b[^>]*w:id=["'](\d+)["'][^>]*\/>/g;
   let m: RegExpExecArray | null;
   while ((m = tokenRegex.exec(pXml)) !== null) {
     if (m[0].startsWith('<w:tab')) parts.push('\t');
     else if (m[0].startsWith('<w:br')) parts.push(' ');
-    else parts.push(decodeXmlEntities(m[1]));
+    else if (m[2] !== undefined) {
+      const idNum = Number(m[2]);
+      if (idNum > 0) parts.push(`[^${idNum}]`);
+    } else if (m[3] !== undefined) {
+      const idNum = Number(m[3]);
+      if (idNum > 0) parts.push(`[^end-${idNum}]`);
+    } else {
+      parts.push(decodeXmlEntities(m[1]));
+    }
   }
   return parts.join('').replace(/\s+/g, ' ').trim();
+}
+
+function extractOoxmlNotes(
+  noteXmlBytes: Uint8Array | undefined,
+  tagName: 'footnote' | 'endnote',
+  markerPrefix = ''
+): Array<{ marker: string; text: string }> {
+  if (!noteXmlBytes) return [];
+  const xml = strFromU8(noteXmlBytes);
+  const out: Array<{ marker: string; text: string }> = [];
+  const noteRe = new RegExp(`<w:${tagName}\\b([^>]*)>([\\s\\S]*?)<\\/w:${tagName}>`, 'g');
+  let m: RegExpExecArray | null;
+  while ((m = noteRe.exec(xml)) !== null) {
+    const attrs = m[1];
+    const body = m[2];
+    const typeMatch = attrs.match(/w:type=["']([^"']+)["']/i);
+    if (typeMatch && /(?:separator|continuation)/i.test(typeMatch[1])) continue;
+    const idMatch = attrs.match(/w:id=["'](-?\d+)["']/i);
+    const idNum = idMatch ? Number(idMatch[1]) : 0;
+    if (!Number.isFinite(idNum) || idNum <= 0) continue;
+    const paras: string[] = [];
+    const pRe = /<w:p(?:\s[^>]*)?>([\s\S]*?)<\/w:p>/g;
+    let pm: RegExpExecArray | null;
+    while ((pm = pRe.exec(body)) !== null) {
+      const txt = extractParagraphPlainText(pm[0]);
+      if (txt) paras.push(txt);
+    }
+    const text = paras.join(' ').trim();
+    if (text) {
+      out.push({ marker: `${markerPrefix}${idNum}`, text });
+    }
+  }
+  return out;
 }
 
 export interface ParsedDocxResult {
   markdown: string;
   paragraphCount: number;
   tableCount: number;
+  footnoteCount?: number;
 }
 
 /**
- * Pure TypeScript OOXML (.docx) text & table extractor (works in both Node.js and browsers!).
- * Preserves heading hierarchy and renders Word tables as Markdown tables so VeriMark's
- * arithmetic sum validator and cross-table checks operate natively on .docx files.
+ * Pure TypeScript OOXML (.docx) text, table, footnote & endnote extractor (works in both Node.js and browsers!).
+ * Preserves heading hierarchy, Word footnotes/endnotes, and renders Word tables as Markdown tables so VeriMark's
+ * arithmetic sum validator, statistical sample-size linker, and cross-table checks operate natively on .docx files.
  */
 export function parseDocxBytes(bytes: Uint8Array): ParsedDocxResult {
   const archive = safeUnzipDocx(bytes);
@@ -126,10 +169,22 @@ export function parseDocxBytes(bytes: Uint8Array): ParsedDocxResult {
     }
   }
 
+  // Extract Word native footnotes & endnotes so sample sizes, citations, and caveats in footnotes are preserved
+  const footnotes = extractOoxmlNotes(archive['word/footnotes.xml'], 'footnote', '');
+  const endnotes = extractOoxmlNotes(archive['word/endnotes.xml'], 'endnote', 'end-');
+  const allNotes = [...footnotes, ...endnotes];
+  if (allNotes.length > 0) {
+    lines.push('');
+    for (const note of allNotes) {
+      lines.push(`[^${note.marker}]: ${note.text}`);
+    }
+  }
+
   return {
     markdown: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(),
     paragraphCount,
     tableCount,
+    footnoteCount: allNotes.length,
   };
 }
 

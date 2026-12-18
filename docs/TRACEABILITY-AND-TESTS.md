@@ -2,7 +2,7 @@
 
 | 文档编号 | 版本 | 更新日期 | 状态 | 权威层级 |
 |---|---|---|---|---|
-| `DOC-05` | `v0.4.1` | 2026-12-17 | 生效中 | L5 · 验收与回归基准 |
+| `DOC-05` | `v0.4.2` | 2026-12-18 | 生效中 | L5 · 验收与回归基准 |
 
 本文件是 VeriMark 的权威需求追踪与测试规范，由 `verimark self-check` 实时扫描核验实现文件映射。状态仅依据实际代码与已执行测试结果填写，严禁提前勾选未验证项。
 
@@ -55,20 +55,32 @@
 | `V04-D04` | 修复 `p < 0.01` 统计显著性缺样本量逻辑反置缺陷；精准收窄修辞豁免防止新闻/营销无源断言与绝对化漏网；将泛化背书（“研究表明”）回调为 `high`（`NEEDS_HUMAN`）避免过严 `FAIL` | P0 | 已实现并测试 | `packages/core/src/deterministic-engine.ts`, `packages/core/src/genre.ts`, `packages/core/src/profiles.ts`, `profiles/academic-homework.json`, `profiles/research-dossier.json`, `tests/rwbv11-rectification.test.ts` |
 | `V04-D05` | 通用跨文件一致性升级（按匹配列头比对共享表格数值/状态差异、跨文件同名核心指标与完工状态矛盾检测）及开放 `.docx`/`.pdf` 示例夹具 | P1 | 已实现并测试 | `packages/core/src/forensic-checks.ts`, `packages/core/src/deterministic-engine.ts`, `examples/sample-office-formats/q4-demo-brief.docx`, `examples/sample-office-formats/paper-demo-snippet.pdf`, `tests/rwbv11-rectification.test.ts` |
 
+---
+
+## 五、V0.4.2（RWBV-1.1-RECT-02 第二轮定向整改：整改包 A–E）追踪表
+
+| 需求编号 | 需求目标 | 优先级 | 当前状态 | 预期实现与测试载体 |
+|---|---|---|---|---|
+| `V04-E01` | **整改包 A（统计与脚注关联）**：解析 `.docx` `word/footnotes.xml` / `endnotes.xml` 与 Markdown 脚注/表注/尾注/附录，表头不进入断言流，区分已绑定披露、他组/多样本量待确认与全文缺失（`A-STAT-01..06`, `R07`, `A03`） | P0 | 已实现并测试 | `packages/core/src/office-formats.ts`, `packages/core/src/parser.ts`, `packages/core/src/statistical-checks.ts`, `packages/core/src/deterministic-engine.ts`, `tests/rwbv11-rect02.test.ts` |
+| `V04-E02` | **整改包 B（撤稿 DOI 端到端闭环与三态机）**：平衡括号 DOI 提取与畸形 DOI 识别、DOI 优先配额、Crossref + OpenAlex 独立双源并发、强制 State A/B/C 三态机（失败/超时/代理拦截/字段缺失/双源冲突/离线均严禁折叠为 `PASS`）（`B-DOI-01..07`, `A04`, `R06`） | P0 | 已实现并测试 | `packages/core/src/source-provenance.ts`, `packages/core/src/live-verifier.ts`, `packages/core/src/deterministic-engine.ts`, `packages/core/src/types.ts`, `tests/rwbv11-rect02.test.ts` |
+| `V04-E03` | **整改包 C（C1/C2/C3 确定性财务计算引擎）**：行名单位/序号清洗、多列/列表/跨句聚合、单位统一换算与不兼容拒绝、列序无关横向合计、显式错误公式与表文毛利率对比、期间/税制/精度/缺依据口径守卫及 9 字段定位输出（`C-FIN-01..09`, `F02`, `F04`, `R01`, `R02`） | P0 | 已实现并测试 | `packages/core/src/financial-forensics.ts`, `packages/core/src/deterministic-engine.ts`, `packages/core/src/profiles.ts`, `tests/rwbv11-rect02.test.ts` |
+| `V04-E04` | **整改包 D（统一事实元组跨文件一致性引擎）**：表↔表、正文↔正文、表↔正文及同义指标跨文件抽取，期间/税制/版本/事件与披露日/同名不同定义等价前置门控、对象状态与显式跨文件引用冲突定位及 8 字段输出（`D-CROSS-01..09`, `M01..M04`, `R03`） | P0 | 已实现并测试 | `packages/core/src/cross-doc-engine.ts`, `packages/core/src/deterministic-engine.ts`, `tests/rwbv11-rect02.test.ts` |
+| `V04-E05` | **整改包 E（表文数据错配与新闻表达边界）**：文内表↔文数据错配诊断（对象/年份/单位/相似指标/排序结论反转）、新闻体句级纯修辞分离与具名机构/专家防误报，修复 `fileRefRegex` 误将 `.html` 网址报为缺失本地文件（`AI04`, `R04`, `N02`, `N04`） | P1 | 已实现并测试 | `packages/core/src/data-mismatch.ts`, `packages/core/src/genre.ts`, `packages/core/src/parser.ts`, `packages/core/src/deterministic-engine.ts`, `tests/rwbv11-rect02.test.ts` |
+
 > 历史需求 `SPEC-01` ~ `SPEC-24` 继续完整保留于 [archive/SPEC-v0.1.md](archive/SPEC-v0.1.md)、[archive/SPEC-v0.2.md](archive/SPEC-v0.2.md) 与 [archive/SPEC-v0.3.md](archive/SPEC-v0.3.md)，并由 `verimark self-check` 自动回归核验向后兼容。
 
 ---
 
-## 五、V0.5 明确预留项（未实施，绝不提前宣称）
+## 六、V0.5 明确预留项（未实施，绝不提前宣称）
 
 | 规划编号 | 目标 | 阶段 | 当前状态 |
 |---|---|---|---|
-| `PLAN-V05` | **VeriMark 真实世界盲测计划**（独立真实论文/汇报/史料/技术方案/全生命周期材料包 + 准确率/召回率/漏检率盲评） | V0.5 独立专项 | 预留阶段（尚未执行） |
+| `PLAN-V05` | **VeriMark 真实世界盲测计划**（独立 36 份隐藏样本跨 6 领域盲评 + 问题级 5 维度评分与放行裁决） | V0.5 独立专项 | 尚未执行（待阶段 4/5 独立复核通过后启动） |
 
 ---
 
-## 四、回归与质量门禁策略
+## 七、回归与质量门禁策略
 
 1. **每次代码修改必须通过全量回归**：执行 `npm run build && npm test && npm run self-check`，不允许通过削弱既有测试断言来掩盖功能退化。
-2. **规则与安全修改必须成对提供正反样本**：每项安全拦截或核验规则改动须同时具备正常放行用例（Positive）与对抗拦截用例（Adversarial）。
-3. **诚实区分 `self-check` 与实战盲测**：`verimark self-check` 仅检验仓库文档、CLI 命令与源码路径的一致性，**绝不能替代未来 V0.5 的真实世界盲测评估**。
+2. **规则与安全修改必须成对提供正反样本**：每项安全拦截或核验规则改动须同时具备正常放行用例（Positive）、反向防误伤用例（Negative）与边界用例（Boundary）。
+3. **诚实区分 `self-check`、开发端自测与独立盲测**：`verimark self-check` 仅检验仓库文档、CLI 命令与源码路径一致性；开发端测试不可替代独立测试方在隐藏样本上的阶段 4/5/6 复核裁决。

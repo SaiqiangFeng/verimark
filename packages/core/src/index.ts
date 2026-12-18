@@ -19,3 +19,7 @@ export * from './deterministic-engine.js';
 export * from './byok-client.js';
 export * from './exoskeleton.js';
 export * from './forensic-checks.js';
+export * from './statistical-checks.js';
+export * from './financial-forensics.js';
+export * from './cross-doc-engine.js';
+export * from './data-mismatch.js';

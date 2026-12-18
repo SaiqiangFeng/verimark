@@ -238,13 +238,50 @@ export interface AnnotationItem {
   createdAt: string;
 }
 
+/**
+ * Mandatory 3-state retraction verification outcome (RWBV-1.1-RECT-02 §4.4):
+ * - 'retracted' (State A): explicit retraction/withdrawal evidence from authoritative registry.
+ * - 'no_retraction_found' (State B): queried successfully with retraction-capable fields, zero retraction signals.
+ * - 'unverifiable' (State C): network failure, timeout, DNS block, malformed DOI, missing status fields, or source conflict.
+ * - 'not_found': DOI confirmed absent (HTTP 404) across queried registries.
+ * - 'expression_of_concern': registry reports an active Expression of Concern requiring human review.
+ * - 'not_checked': offline mode before live verification ran.
+ * State C MUST NEVER be collapsed into State B.
+ */
+export type RetractionVerificationStatus =
+  | 'retracted'
+  | 'no_retraction_found'
+  | 'unverifiable'
+  | 'not_found'
+  | 'expression_of_concern'
+  | 'not_checked';
+
+export interface RegistryCheckDetail {
+  registry: 'crossref' | 'openalex' | 'arxiv' | 'http';
+  url: string;
+  attempted: boolean;
+  succeeded: boolean;
+  httpStatus?: number;
+  outcome:
+    | 'retracted'
+    | 'expression_of_concern'
+    | 'not_retracted'
+    | 'schema_incomplete'
+    | 'not_found'
+    | 'blocked'
+    | 'failed';
+  detail: string;
+}
+
 export interface SourceEvaluation {
   id: string;
   target: string;
   label: string;
-  kind: 'document_host' | 'url' | 'doi' | 'arxiv' | 'bibliography_entry' | 'vague_attribution';
+  kind: 'document_host' | 'url' | 'doi' | 'arxiv' | 'bibliography_entry' | 'vague_attribution' | 'malformed_doi';
   tier: SourceTier;
   sourceState?: SourceVerificationState;
+  retractionStatus?: RetractionVerificationStatus;
+  registryChecks?: RegistryCheckDetail[];
   checkedAt?: string;
   domain?: string;
   author?: string;
@@ -404,6 +441,22 @@ export interface ParsedSentence {
   hasCitation: boolean;
   citations: string[];
   pageNumber?: number;
+  /** True for Markdown table header rows so claim/stat checks don't false-fire on column titles. */
+  isTableHeader?: boolean;
+  /** True for footnote/endnote/table-note definition lines. */
+  isNoteLine?: boolean;
+}
+
+export interface DocumentNote {
+  id: string;
+  kind: 'footnote' | 'endnote' | 'table_note' | 'appendix_note';
+  marker?: string;
+  line: number;
+  text: string;
+  /** End line of the table this note immediately follows (when kind === 'table_note'). */
+  attachedTableEndLine?: number;
+  /** Start line of the table this note immediately follows (when kind === 'table_note'). */
+  attachedTableStartLine?: number;
 }
 
 export interface ExtractedTableRow {
@@ -424,6 +477,7 @@ export interface ParsedDocument {
   blocks: ParsedBlock[];
   sentences: ParsedSentence[];
   tableRows: ExtractedTableRow[];
+  notes?: DocumentNote[];
   assetIds: Array<{ id: string; line: number; context: string }>;
   externalRefs: Array<{ ref: string; kind: 'markdown_link' | 'book_ref' | 'file_ref'; line: number }>;
   prohibitions: Array<{ term: string; scope?: string; line: number; rawRule: string }>;
@@ -468,6 +522,10 @@ export interface CoverageDeclaration {
   apiUsed: boolean;
   liveVerificationUsed: boolean;
   liveCheckedSources: number;
+  /** Number of external probes that actually received a conclusive response (never inflated by timeouts). */
+  liveSucceededSources?: number;
+  /** Number of external probes that failed/timed out/were blocked or had missing status schema. */
+  liveFailedSources?: number;
   exemptedLiterarySentences: number;
   providerModel?: string;
   rejectedUnanchoredLlmFindings: number;
@@ -516,7 +574,7 @@ export interface ReportCounts {
 
 export interface InspectionReport {
   schemaVersion: '0.4.0';
-  toolVersion: '0.4.0' | '0.4.1';
+  toolVersion: '0.4.0' | '0.4.1' | '0.4.2';
   reportId: string;
   generatedAt: string;
   mode: AuditMode;

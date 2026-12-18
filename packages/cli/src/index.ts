@@ -31,7 +31,7 @@ const KNOWN_COMMANDS = ['inspect', 'studio', 'patch', 'self-check'];
 
 function printHelp(): void {
   console.log(`
-VeriMark v0.4.1 — 让每一份重要材料，都经得起认真审阅（非破坏性审校与外骨骼交付工具）
+VeriMark v0.4.2 — 让每一份重要材料，都经得起认真审阅（非破坏性审校与外骨骼交付工具）
 
 用法:
   verimark inspect <文件或目录> [选项]    审校文档/网页/Word(.docx)/PDF/图片/项目包并导出 .verimark/
@@ -166,7 +166,7 @@ function printSummary(report: InspectionReport, outDir: string, annotatedCopies:
         : '⚠️  NEEDS_HUMAN';
 
   console.log('');
-  console.log(`VeriMark v0.4.1 审校完成 · ${badge}`);
+  console.log(`VeriMark v0.4.2 审校完成 · ${badge}`);
   console.log(
     `模式: ${report.mode.toUpperCase()} | 模板: ${report.profile.name} (${report.profile.id}) | 体裁: ${report.scholarSummary.genreLabel}${report.scholarSummary.rhetoricExemptionActive ? ' (文学修辞已豁免)' : ''}`
   );

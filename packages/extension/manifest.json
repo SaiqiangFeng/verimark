@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "VeriMark — 网页审校批注与来源核查",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "在任意网页原地叠加非破坏性审校批注、风险地图、三步查证线索与安全改写建议（免配置离线可用，支持另存批注版）。",
   "permissions": [
     "activeTab",

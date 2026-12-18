@@ -1,6 +1,7 @@
 import type {
   AuthorityTier,
   DocumentKind,
+  DocumentNote,
   ExtractedTableRow,
   InputDocument,
   ParsedBlock,
@@ -127,8 +128,8 @@ export function parseCsvLine(line: string): string[] {
 }
 
 const CITATION_PATTERNS = [
-  /https?:\/\/[^\s)）]+/g,
-  /\[[^\]]+\]\((https?:\/\/[^)]+|\.?\/?[^)]+\.(?:md|json|csv|txt|pdf|docx|ts|js))\)/g,
+  /https?:\/\/(?:[^\s()<>（），。；]|(?:\([^\s()<>（）]*\)))+/g,
+  /\[[^\]]+\]\((https?:\/\/(?:[^\s()<>（），。；]|(?:\([^\s()<>（）]*\)))+|\.?\/?[^)]+\.(?:md|json|csv|txt|pdf|docx|ts|js))\)/g,
   /\bdoi:\s*10\.\d{4,9}\/[-._;()/:A-Za-z0-9]+/gi,
   /\barXiv:\s*\d{4}\.\d{4,5}(?:v\d+)?/gi,
   /《[^》]{1,30}》(?:[·•][^，。；\s]{1,20})?(?:卷[一二三四五六七八九十百零\d]+|第[一二三四五六七八九十百零\d]+[卷回折章节页条行课])/g,
@@ -304,6 +305,141 @@ export function extractProhibitions(
 }
 
 /**
+ * Extracts structured footnotes, endnotes, table notes, and appendix statistical notes
+ * so downstream checks (e.g. Package A sample-size linking) can bind claims accurately
+ * instead of relying on brittle ±1-line proximity windows.
+ */
+export function extractDocumentNotes(
+  lines: string[],
+  tableRows: ExtractedTableRow[]
+): DocumentNote[] {
+  const notes: DocumentNote[] = [];
+  const seenLines = new Set<number>();
+
+  // Build contiguous table line ranges for attaching table notes right below tables
+  const tableRanges: Array<{ startLine: number; endLine: number }> = [];
+  let tStart = -1;
+  let tEnd = -1;
+  for (const row of tableRows) {
+    if (tStart === -1) {
+      tStart = Math.max(1, row.line - 2);
+      tEnd = row.line;
+    } else if (row.line - tEnd <= 3) {
+      tEnd = row.line;
+    } else {
+      tableRanges.push({ startLine: tStart, endLine: tEnd });
+      tStart = Math.max(1, row.line - 2);
+      tEnd = row.line;
+    }
+  }
+  if (tStart !== -1) {
+    tableRanges.push({ startLine: tStart, endLine: tEnd });
+  }
+
+  let activeSection: 'none' | 'footnote' | 'endnote' | 'appendix' = 'none';
+  let sawHorizontalRule = false;
+
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    const trimmed = raw.trim();
+    const lineNum = i + 1;
+    if (!trimmed) continue;
+
+    if (/^-{3,}$|^\*{3,}$|^_{3,}$/.test(trimmed)) {
+      sawHorizontalRule = true;
+      continue;
+    }
+
+    if (/^#{1,6}\s+/.test(trimmed)) {
+      const heading = trimmed.replace(/^#{1,6}\s+/, '').trim();
+      if (/^(?:脚注|注释|附注|Footnotes?)\b/i.test(heading)) activeSection = 'footnote';
+      else if (/^(?:尾注|Endnotes?)\b/i.test(heading)) activeSection = 'endnote';
+      else if (/^(?:附录|统计说明|样本说明|方法说明|Appendix|Statistical\s+Notes?)/i.test(heading)) activeSection = 'appendix';
+      else activeSection = 'none';
+      continue;
+    }
+
+    // 1. Markdown footnote definition: [^1]: ... (with optional indented continuation lines)
+    const mdFn = trimmed.match(/^\[\^([^\]]+)\]:\s*(.+)$/);
+    if (mdFn) {
+      let body = mdFn[2].trim();
+      let j = i + 1;
+      while (j < lines.length && /^(?:\s{2,}|\t)\S/.test(lines[j])) {
+        body += ' ' + lines[j].trim();
+        j++;
+      }
+      seenLines.add(lineNum);
+      notes.push({
+        id: `note_${stableHash(`fn:${lineNum}:${mdFn[1]}`)}`,
+        kind: mdFn[1].toLowerCase().startsWith('end-') ? 'endnote' : 'footnote',
+        marker: mdFn[1].trim(),
+        line: lineNum,
+        text: body,
+      });
+      continue;
+    }
+
+    // 2. Table footnote immediately following a Markdown/CSV table (within 3 lines of table end)
+    const attachedTable = tableRanges.find((tr) => lineNum > tr.endLine && lineNum <= tr.endLine + 3);
+    if (attachedTable && !trimmed.startsWith('|')) {
+      const tblNoteMatch = trimmed.match(
+        /^(?:\*\*)?(?:表注|表格?脚注|注|附注|说明|Notes?)\s*(\d{0,2})\s*(?:\*\*)?[:：]\s*(.+)$/i
+      ) ?? trimmed.match(/^([*†‡]{1,2}|[¹²³⁴⁵⁶⁷⁸⁹①②③④⑤])\s*(.+)$/);
+      if (tblNoteMatch) {
+        seenLines.add(lineNum);
+        notes.push({
+          id: `note_${stableHash(`tn:${lineNum}`)}`,
+          kind: 'table_note',
+          marker: tblNoteMatch[1]?.trim() || '注',
+          line: lineNum,
+          text: tblNoteMatch[2].trim(),
+          attachedTableStartLine: attachedTable.startLine,
+          attachedTableEndLine: attachedTable.endLine,
+        });
+        continue;
+      }
+    }
+
+    // 3. Explicit footnote / endnote / appendix sections
+    if (activeSection !== 'none' && !trimmed.startsWith('|')) {
+      const markerMatch =
+        trimmed.match(/^\[(?:注\s*)?(\d{1,3})\]\s*(.+)$/) ??
+        trimmed.match(/^([①②③④⑤⑥⑦⑧⑨⑩¹²³⁴⁵⁶⁷⁸⁹])\s*(.+)$/) ??
+        trimmed.match(/^([*†‡]{1,2})\s+(.+)$/) ??
+        trimmed.match(/^(\d{1,3})[.、)）]\s*(.+)$/);
+      seenLines.add(lineNum);
+      notes.push({
+        id: `note_${stableHash(`sec:${lineNum}`)}`,
+        kind: activeSection === 'appendix' ? 'appendix_note' : activeSection,
+        marker: markerMatch ? markerMatch[1].trim() : undefined,
+        line: lineNum,
+        text: (markerMatch ? markerMatch[2] : trimmed).trim(),
+      });
+      continue;
+    }
+
+    // 4. Standalone inline-styled footnote line (e.g. "注1：...", "* 样本量...", "① ...", or after horizontal rule)
+    const standaloneNote =
+      trimmed.match(/^(?:脚注|尾注|注)\s*(\d{0,2})\s*[:：]\s*(.+)$/) ??
+      trimmed.match(/^([①②③④⑤⑥⑦⑧⑨⑩¹²³⁴⁵⁶⁷⁸⁹])\s*(.+)$/) ??
+      (sawHorizontalRule ? trimmed.match(/^([*†‡]{1,2}|\[\d{1,2}\]|\d{1,2}\.)\s*(.+)$/) : null) ??
+      trimmed.match(/^([*†‡]{1,2})\s+(.*(?:样本|N\s*[=＝]|p\s*[<＜=]|受试|对照组|注|表).*)$/i);
+    if (standaloneNote && !seenLines.has(lineNum)) {
+      seenLines.add(lineNum);
+      notes.push({
+        id: `note_${stableHash(`st:${lineNum}`)}`,
+        kind: 'footnote',
+        marker: standaloneNote[1]?.trim() || '注',
+        line: lineNum,
+        text: standaloneNote[2].trim(),
+      });
+    }
+  }
+
+  return notes;
+}
+
+/**
  * Parses any text/markdown/html/csv/json InputDocument into a rich, indexed ParsedDocument.
  */
 export function parseDocument(doc: InputDocument): ParsedDocument {
@@ -321,6 +457,7 @@ export function parseDocument(doc: InputDocument): ParsedDocument {
       blocks: [],
       sentences: [],
       tableRows: [],
+      notes: [],
       assetIds: [],
       externalRefs: [],
       prohibitions: [],
@@ -382,12 +519,13 @@ export function parseDocument(doc: InputDocument): ParsedDocument {
       }
     }
 
-    // Explicit image / file references in text or CSV (preserving leading dot for hidden dirs like .verimark/)
-    const fileRefRegex = /(?<![A-Za-z0-9_./-])(\.?[A-Za-z0-9_./-]+\.(?:png|jpe?g|webp|md|csv|json|html))(?![A-Za-z0-9_./-])/gi;
+    // Explicit image / file references in text or CSV (never capture http(s)://...html URLs!)
+    const lineWithoutUrls = rawLine.replace(/https?:\/\/[^\s)）>\]"']+/gi, ' ');
+    const fileRefRegex = /(?<![A-Za-z0-9_./:-])(\.?[A-Za-z0-9_./-]+\.(?:png|jpe?g|webp|md|csv|json|html))(?![A-Za-z0-9_./-])/gi;
     let fm: RegExpExecArray | null;
-    while ((fm = fileRefRegex.exec(rawLine)) !== null) {
+    while ((fm = fileRefRegex.exec(lineWithoutUrls)) !== null) {
       const ref = fm[1];
-      if (!/^https?:/i.test(ref)) {
+      if (!/^https?:/i.test(ref) && !ref.startsWith('//')) {
         externalRefs.push({ ref, kind: 'file_ref', line: lineStart });
       }
     }
@@ -448,8 +586,10 @@ export function parseDocument(doc: InputDocument): ParsedDocument {
         .map((c) => c.replace(/\*\*/g, '').replace(/`/g, '').trim());
       const isSeparator = cells.every((c) => /^:?-{2,}:?$/.test(c));
       if (isSeparator) continue;
+      let isHeaderRow = false;
       if (currentMdTableHeaders.length === 0) {
         currentMdTableHeaders = cells;
+        isHeaderRow = true;
       } else {
         const key = cells[0]?.match(/(S\d+E\d+|SPEC-\d+|REQ-\d+|SHOT-\d+|#\d+)/i)?.[1] ?? cells[0];
         tableRows.push({
@@ -470,7 +610,7 @@ export function parseDocument(doc: InputDocument): ParsedDocument {
         charStart,
         charEnd,
       });
-      // Still parse sentences inside table cells for claims/blacklists
+      // Still parse sentences inside table cells for claims/blacklists, tagging header rows cleanly
       const tableCitations = extractInlineCitations(rawLine);
       sentences.push({
         blockIndex: blocks.length - 1,
@@ -482,6 +622,7 @@ export function parseDocument(doc: InputDocument): ParsedDocument {
         hasCitation: tableCitations.length > 0,
         citations: tableCitations,
         pageNumber: resolvePageNumber(lineStart, doc.pageStarts),
+        isTableHeader: isHeaderRow,
       });
       continue;
     } else {
@@ -537,6 +678,15 @@ export function parseDocument(doc: InputDocument): ParsedDocument {
     }
   }
 
+  // Extract structured notes (footnotes, endnotes, table notes, appendix notes) and tag note sentences
+  const notes = extractDocumentNotes(lines, tableRows);
+  const noteLineSet = new Set(notes.map((n) => n.line));
+  for (const s of sentences) {
+    if (noteLineSet.has(s.lineStart)) {
+      s.isNoteLine = true;
+    }
+  }
+
   return {
     path: doc.path,
     kind,
@@ -547,6 +697,7 @@ export function parseDocument(doc: InputDocument): ParsedDocument {
     blocks,
     sentences,
     tableRows,
+    notes,
     assetIds,
     externalRefs,
     prohibitions: extractProhibitions(lines),

@@ -257,18 +257,19 @@ export function detectDocumentGenre(
 }
 
 const HARD_FACT_SIGNAL =
-  /(?:公元前?\s*\d{2,4}\s*年|(?:19|20)\d{2}\s*年|\d+(?:\.\d+)?%|\d{1,3}(?:,\d{3})+|\d+\s*\/\s*\d+\s*(?:集|项|条|个)|\bdoi:\s*10\.\d{4}|arXiv:\d{4}|据(?:统计|史料|财报|官方|消息人士|知情人士|最新研究|网传|报道|不完全统计)|研究表明|数据显示|最新研究|知情人士称|消息人士透露|业内普遍认为|营收|毛利|净利润|同比增长|环比|第[一二三四五六七八九十\d]+条|效率提升|价值归零|零风险|全面替代|全面采用|100%|全绿|全量通过|零穿帮)/i;
+  /(?:公元前?\s*\d{2,4}\s*年|(?:19|20)\d{2}\s*年|\d+(?:\.\d+)?%|\d{1,3}(?:,\d{3})+|\d+\s*\/\s*\d+\s*(?:集|项|条|个)|\bdoi:\s*10\.\d{4}|arXiv:\d{4}|据(?:统计|史料|财报|官方|消息人士|知情人士|最新研究|网传|报道|不完全统计|悉|说|传)|研究表明|数据显示|最新研究|知情人士称|消息人士透露|业内普遍认为|有人认为|营收|毛利|净利润|同比增长|环比|第[一二三四五六七八九十\d]+条|效率提升|价值归零|零风险|零误差|全面替代|全面采用|100%|百分之百|全绿|全量通过|零穿帮)/i;
 
 const LITERARY_RHETORIC_SIGNAL =
-  /(?:仿佛|宛如|犹如|恍若|如同.*一般|像极了|像一场|一辈子|漫天|娓娓道来|心头一震|眼眶湿润|千帆过尽|人间烟火|诗意|隐喻|象征着|戏称|调侃|开个玩笑|夸张地说|心里其实明白|月色|暮色)/;
+  /(?:仿佛|宛如|犹如|恍若|如同.*一般|像极了|像一场|一辈子|漫天|娓娓道来|心头一震|眼眶湿润|千帆过尽|人间烟火|诗意|隐喻|象征着|戏称|调侃|开个玩笑|夸张地说|心里其实明白|月色|暮色|夜色沉沉|刺破海雾|屏住了呼吸|寒风中|守夜人|钢铁巨兽)/;
 
 const OPINION_MARKER_SIGNAL =
   /(?:我认为|笔者认为|在我看来|或许|也许|可能意味着|某种程度上|值得警惕的是|从长远看|归根结底|本质上是一种|in my view|arguably|I believe)/i;
 
 /**
  * Classifies an individual sentence's epistemic register so hard fact checks run
- * only on falsifiable factual claims, respecting artistic expression & transparent opinion
- * without allowing factual assertions or hyperbolic quantitative claims to hide behind exemption.
+ * strictly on falsifiable factual claims and anonymous attributions, while respecting
+ * pure literary/artistic metaphors (including in feature news reports) without ever
+ * exempting verifiable factual assertions or quantitative hyperbole.
  */
 export function classifySentenceRegister(text: string, genre: DocumentGenre): SentenceRegister {
   const trimmed = text.trim();
@@ -281,8 +282,9 @@ export function classifySentenceRegister(text: string, genre: DocumentGenre): Se
     return 'factual_claim';
   }
 
-  // Pure metaphors / emotional imagery in literary or commentary genres get artistic exemption
-  if ((genre === 'literary_creative' || genre === 'opinion_commentary') && LITERARY_RHETORIC_SIGNAL.test(trimmed)) {
+  // Pure metaphors / emotional imagery with ZERO hard factual claims get sentence-level artistic protection
+  // (works for literary essays, commentary, AND literary passages inside feature journalism like R04!)
+  if (LITERARY_RHETORIC_SIGNAL.test(trimmed)) {
     return 'rhetoric_literary';
   }
 

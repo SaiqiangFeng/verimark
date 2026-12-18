@@ -222,8 +222,75 @@ export function extractBibliography(doc: ParsedDocument): {
 }
 
 /**
- * Evaluates all observable sources across documents (source host, URLs, DOIs, arXiv IDs,
- * bibliography entries, and anonymous/vague attributions) into structured S0-S4 tiers.
+ * Normalizes a raw DOI string by stripping doi.org / dx.doi.org / doi: prefixes,
+ * trailing sentence punctuation, and unbalanced closing brackets/parentheses
+ * (preserving balanced parentheses like Elsevier's 10.1016/S0140-6736(97)11096-0).
+ */
+export function normalizeDoi(raw: string): string {
+  let s = raw
+    .trim()
+    .replace(/^<|>$/g, '')
+    .replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '')
+    .replace(/^doi\s*[:：]\s*/i, '')
+    .trim();
+
+  // Strip trailing sentence punctuation & fullwidth Chinese parens/brackets
+  s = s.replace(/[.,;。，；!?！？）\]】》」』]+$/, '');
+
+  // Only strip trailing ASCII closing parens/brackets when unbalanced
+  while (s.endsWith(')')) {
+    const opens = (s.match(/\(/g) ?? []).length;
+    const closes = (s.match(/\)/g) ?? []).length;
+    if (closes > opens) s = s.slice(0, -1);
+    else break;
+  }
+  while (s.endsWith(']')) {
+    const opens = (s.match(/\[/g) ?? []).length;
+    const closes = (s.match(/\]/g) ?? []).length;
+    if (closes > opens) s = s.slice(0, -1);
+    else break;
+  }
+  s = s.replace(/[.,;。，；）]+$/, '');
+  return s;
+}
+
+export function isValidDoiSyntax(doi: string): boolean {
+  return /^10\.\d{4,9}\/[^\s<>"{}|\\^`[\]]+$/.test(doi) && doi.split('/')[1].length >= 2;
+}
+
+function extractBalancedUrls(line: string): string[] {
+  const urls: string[] = [];
+  const startRe = /https?:\/\//gi;
+  let m: RegExpExecArray | null;
+  while ((m = startRe.exec(line)) !== null) {
+    let end = m.index + m[0].length;
+    let parenDepth = 0;
+    while (end < line.length) {
+      const ch = line[end];
+      if (/[\s）>\]"'，。；！？、]/.test(ch)) break;
+      if (ch === '(') {
+        parenDepth++;
+        end++;
+      } else if (ch === ')') {
+        if (parenDepth > 0) {
+          parenDepth--;
+          end++;
+        } else {
+          break;
+        }
+      } else {
+        end++;
+      }
+    }
+    const rawUrl = line.slice(m.index, end).replace(/[.,;。，；]+$/, '');
+    if (rawUrl.length > 10) urls.push(rawUrl);
+  }
+  return urls;
+}
+
+/**
+ * Evaluates all observable sources across documents (source host, URLs, DOIs, malformed DOIs,
+ * arXiv IDs, bibliography entries, and anonymous/vague attributions) into structured S0-S4 tiers.
  */
 export function evaluateDocumentSources(docs: ParsedDocument[]): SourceEvaluation[] {
   const evals: SourceEvaluation[] = [];
@@ -260,11 +327,49 @@ export function evaluateDocumentSources(docs: ParsedDocument[]): SourceEvaluatio
       });
     }
 
-    // 2. Inline & markdown URLs
+    // 2. Inline & markdown URLs (handling doi.org / dx.doi.org URLs directly as DOI sources to prevent truncation/duplication)
     for (let i = 0; i < doc.lines.length; i++) {
       const line = doc.lines[i];
-      for (const m of line.matchAll(/https?:\/\/[^\s)）>\]"']+/g)) {
-        const url = m[0].replace(/[.,;。，；]+$/, '');
+      for (const url of extractBalancedUrls(line)) {
+        const doiHostMatch = url.match(/^https?:\/\/(?:dx\.)?doi\.org\/(.+)$/i);
+        if (doiHostMatch) {
+          const normalized = normalizeDoi(url);
+          if (isValidDoiSyntax(normalized)) {
+            pushUnique({
+              id: `src_${stableHash(`doi:${normalized.toLowerCase()}`)}`,
+              target: `https://doi.org/${normalized}`,
+              label: `DOI: ${normalized}`,
+              kind: 'doi',
+              tier: 'S0_primary',
+              sourceState: 'cited_unverified',
+              retractionStatus: 'not_checked',
+              domain: 'doi.org',
+              verifiedLive: false,
+              echoRisk: 'low',
+              rationale: '识别到学术 DOI 链接（格式符合规范；需开启 L2 联网验真双源核查 Crossref 与 OpenAlex 存在性及撤稿状态）。',
+              filePath: doc.path,
+              line: i + 1,
+            });
+          } else {
+            pushUnique({
+              id: `src_${stableHash(`bad_doi:${url.toLowerCase()}`)}`,
+              target: url,
+              label: `畸形 DOI: ${doiHostMatch[1]}`,
+              kind: 'malformed_doi',
+              tier: 'S4_broken_or_fabricated',
+              sourceState: 'source_retracted_or_invalid',
+              retractionStatus: 'unverifiable',
+              domain: 'doi.org',
+              verifiedLive: false,
+              echoRisk: 'high',
+              rationale: `DOI 链接「${url}」不符合标准 DOI 格式（应为 10.<4-9位注册号>/<后缀>），无法向 Crossref/OpenAlex 发起有效解析。`,
+              filePath: doc.path,
+              line: i + 1,
+            });
+          }
+          continue;
+        }
+
         const cls = classifyHostTier(url);
         pushUnique({
           id: `src_${stableHash(url)}`,
@@ -282,20 +387,62 @@ export function evaluateDocumentSources(docs: ParsedDocument[]): SourceEvaluatio
         });
       }
 
-      // 3. DOIs & arXiv IDs anywhere in the text
-      for (const dm of line.matchAll(/\b(10\.\d{4,9}\/[-._;()/:A-Za-z0-9]+)\b/gi)) {
-        const doi = dm[1].replace(/[.,;)]+$/, '');
+      // 3a. Explicit `doi: ...` or `DOI：...` mentions (catches BOTH valid DOIs and malformed DOIs for B-DOI-04!)
+      for (const explicitDoi of line.matchAll(/(?<![A-Za-z])doi\s*[:：]\s*([^\s,，。;；）\]>"']+)/gi)) {
+        const rawCandidate = explicitDoi[1];
+        if (/^https?:\/\//i.test(rawCandidate)) continue; // already handled above
+        const normalized = normalizeDoi(rawCandidate);
+        if (isValidDoiSyntax(normalized)) {
+          pushUnique({
+            id: `src_${stableHash(`doi:${normalized.toLowerCase()}`)}`,
+            target: `https://doi.org/${normalized}`,
+            label: `DOI: ${normalized}`,
+            kind: 'doi',
+            tier: 'S0_primary',
+            sourceState: 'cited_unverified',
+            retractionStatus: 'not_checked',
+            domain: 'doi.org',
+            verifiedLive: false,
+            echoRisk: 'low',
+            rationale: '识别到学术 DOI 标识符（格式符合规范；需开启 L2 联网验真双源核查 Crossref 与 OpenAlex 存在性及撤稿状态）。',
+            filePath: doc.path,
+            line: i + 1,
+          });
+        } else if (rawCandidate.length >= 2 && !/^(?:无|待补|tbd|n\/a|none|暂缺|略)$/i.test(rawCandidate)) {
+          pushUnique({
+            id: `src_${stableHash(`bad_doi:${rawCandidate.toLowerCase()}`)}`,
+            target: rawCandidate,
+            label: `畸形 DOI: ${rawCandidate}`,
+            kind: 'malformed_doi',
+            tier: 'S4_broken_or_fabricated',
+            sourceState: 'source_retracted_or_invalid',
+            retractionStatus: 'unverifiable',
+            domain: 'doi.org',
+            verifiedLive: false,
+            echoRisk: 'high',
+            rationale: `识别到格式异常的 DOI 字符串「${rawCandidate}」（标准格式应为 10.<4-9位数字>/<非空后缀>），无法解析或核验撤稿状态。`,
+            filePath: doc.path,
+            line: i + 1,
+          });
+        }
+      }
+
+      // 3b. Bare DOIs anywhere in the text (even adjacent to Chinese characters or parentheses)
+      for (const dm of line.matchAll(/(?<![0-9.])(10\.\d{4,9}\/[^\s<>"'，。；！？、】》」』）]+)/gi)) {
+        const normalized = normalizeDoi(dm[1]);
+        if (!isValidDoiSyntax(normalized)) continue;
         pushUnique({
-          id: `src_${stableHash(`doi:${doi}`)}`,
-          target: `https://doi.org/${doi}`,
-          label: `DOI: ${doi}`,
+          id: `src_${stableHash(`doi:${normalized.toLowerCase()}`)}`,
+          target: `https://doi.org/${normalized}`,
+          label: `DOI: ${normalized}`,
           kind: 'doi',
           tier: 'S0_primary',
           sourceState: 'cited_unverified',
+          retractionStatus: 'not_checked',
           domain: 'doi.org',
           verifiedLive: false,
           echoRisk: 'low',
-          rationale: '识别到学术 DOI 标识符（格式符合规范；需开启 L2 联网验真核查 Crossref 是否真实存在，防止 AI 编造假 DOI）。',
+          rationale: '识别到学术 DOI 标识符（格式符合规范；需开启 L2 联网验真双源核查 Crossref 与 OpenAlex 存在性及撤稿状态）。',
           filePath: doc.path,
           line: i + 1,
         });
@@ -321,7 +468,7 @@ export function evaluateDocumentSources(docs: ParsedDocument[]): SourceEvaluatio
 
       // 4. Anonymous / echo-chamber secondary attributions ("据网传/有自媒体称/某权威报告")
       const echoMatch = line.match(
-        /(?:据网传|网传称|有自媒体(?:称|报道|指出)|某(?:权威|业内|知名)(?:机构|报告|专家)(?:称|显示|指出)|多方转述|朋友圈疯传|据外媒报道(?:称)?(?:（未具名）)?|据悉|据知情人士透露)/
+        /(?:据网传|网传称|有自媒体(?:称|报道|指出)|某(?:权威|业内|知名)(?:机构|报告|专家)(?:称|显示|指出)|多方转述|朋友圈疯传|据外媒报道(?:称)?(?:（未具名）)?|据悉|据知情人士透露|据消息人士透露)/
       );
       if (echoMatch && !/(严禁|禁止|例如|示例)/.test(line)) {
         pushUnique({

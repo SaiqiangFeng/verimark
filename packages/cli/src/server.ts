@@ -206,7 +206,7 @@ export function startStudioServer(options: { port: number; webDistDir?: string }
       if (req.method === 'GET' && reqUrl.pathname === '/api/health') {
         sendJson(res, 200, {
           ok: true,
-          version: '0.4.1',
+          version: '0.4.2',
           decisionEnvAvailable: Boolean(
             (process.env.VERIMARK_DECISION_API_KEY || process.env.GEMINI_API_KEY || '').trim()
           ),

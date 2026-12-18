@@ -1,10 +1,10 @@
 # VeriMark 真实性审查与交付报告
 
-- **报告编号**：`rep_1p1hle1`
-- **生成时间**：2026-12-18T01:29:17.076Z
+- **报告编号**：`rep_0nib3fo`
+- **生成时间**：2026-12-18T02:29:20.139Z
 - **审查模式**：`full` ｜ **适配模板**：软件与开源项目交付自检（`software-delivery` · 手动指定）
 - **整体三态裁决**：**`PASS`**
-- **体裁与豁免**：技术规格 / 工程文档体裁（严格事实核验）
+- **体裁与豁免**：硬事实 / 数据报表体裁（严格事实核验）
 - **裁决摘要**：在本次已覆盖检查范围内未发现阻断性冲突或未核高危项（注意：PASS 仅代表当前覆盖范围无阻断，不代表全文获得绝对真实性认证）。
 
 > 注：依据 VeriMark 诚实度原则，本报告绝不输出伪精确百分制总分或伪造 AI 占比，所有发现严格区分「L1 确定性核验」「L2 公开库实查」「L3 写作信号」「图片元数据」与「L4 BYOK 模型推断」。
@@ -12,8 +12,8 @@
 ## 零、审校总览 · 30 秒透视（Editorial X-Ray）
 
 - **一句话结论**：当前已覆盖规则下整体逻辑平稳（含 0 处具身/自主思考锚点），如需核验外部链接真伪可一键开启 L2 联网验真。
-- **信源成色与回声室态势**：全文未检测到任何外部链接、DOI 或参考文献，事实主张处于“无源闭环”状态。（S0 一手 0 ｜ S1 专业二手 0 ｜ S2 具名专栏 0 ｜ S3 匿名转述 0 ｜ S4 失效/疑假 0）
-- **原子断言落地拆解（共 145 句）**：可核查断言 145 条（已核实 60 ｜ 已附出处待核验 1 ｜ 缺出处待核 0 ｜ 冲突高危 0）｜ 修辞/非事实豁免 0 句
+- **信源成色与回声室态势**：检出 1 处匿名转述/弱信源（S3）且缺乏一手原典（S0）锚定，处于高回声室失真风险区。（S0 一手 0 ｜ S1 专业二手 0 ｜ S2 具名专栏 0 ｜ S3 匿名转述 1 ｜ S4 失效/疑假 0）
+- **原子断言落地拆解（共 151 句）**：可核查断言 151 条（已核实 65 ｜ 已附出处待核验 1 ｜ 缺出处待核 0 ｜ 冲突高危 0）｜ 修辞/非事实豁免 0 句
 - **思考含金量信号对照**：自主/具身思考锚点 0 处 vs 高频模板套话信号 1 处（透明信号，非 AI 率定罪）
 
 ### 建议审阅追问清单
@@ -24,7 +24,7 @@
 
 | 标注分类 | 数量 | 含义说明 |
 |---|---:|---|
-| 已实证 / 已附出处 (`verified`) | 61 | 已绑定出处、L2 实查确认、基准映射或元数据实证 |
+| 已实证 / 已附出处 (`verified`) | 66 | 已绑定出处、L2 实查确认、基准映射或元数据实证 |
 | 缺出处待核 (`unverified`) | 0 | 硬事实断言缺少来源、缺基数或统计口径缺项 |
 | 冲突高危 (`conflict`) | 0 | 孤立/伪造引文、算术不平、违背基准红线或绝对化夸大 |
 | 推断与写作信号 (`inference`) | 0 | 心理臆断、模板套话聚集信号或结构缺项 |
@@ -39,7 +39,7 @@
 - **关联证据**：[0, 1]
 
 ### [已实证 · INFO] 已绑定本地/原典出处（可回溯）
-- **位置**：`docs/TRACEABILITY-AND-TESTS.md` 第 58 行（锚点 `anc_0o42hti`）｜ **来源**：`deterministic`
+- **位置**：`docs/TRACEABILITY-AND-TESTS.md` 第 70 行（锚点 `anc_1r8k7q8`）｜ **来源**：`deterministic`
 - **原文摘录**：> > 历史需求 `SPEC-01` ~ `SPEC-24` 继续完整保留于 [archive/SPEC-v0.1.md](archive/SPEC-v0.1.md)、[archive/SPEC-v0.2.md](archive/SPEC-v0.2.md) 与 [archive/SPEC-v0.3.md](archive/SPEC-v0.3.md)，并由 `verimark self-check` 自动回归核验向后兼容。
 - **判定依据**：该陈述已附带明确本地/原典引用标记（[archive/SPEC-v0.1.md](archive/SPEC-v0.1.md)、[archive/SPEC-v0.2.md](archive/SPEC-v0.2.md)），支持直接回溯核验。
 - **关联证据**：[archive/SPEC-v0.1.md](archive/SPEC-v0.1.md)；[archive/SPEC-v0.2.md](archive/SPEC-v0.2.md)；[archive/SPEC-v0.3.md](archive/SPEC-v0.3.md)
@@ -254,6 +254,36 @@
 - **判定依据**：V04-D05 对应的全部实现载体均已在当前仓库中定位核验。
 - **关联证据**：packages/core/src/forensic-checks.ts；packages/core/src/deterministic-engine.ts；tests/rwbv11-rectification.test.ts
 
+### [已实证 · INFO] 规格已映射实证（V04-E01）
+- **位置**：`docs/TRACEABILITY-AND-TESTS.md` 第 64 行（锚点 `anc_03lom46`）｜ **来源**：`deterministic`
+- **原文摘录**：> | `V04-E01` | **整改包 A（统计与脚注关联）**：解析 `.docx` `word/footnotes.xml` / `endnotes.xml` 与 Markdown 脚注/表注/尾注/附录，表头不进入断言流，区分已绑定披露、他组/多样本量待确认与全文缺失（`A-STAT-01..06`, `R07`, `A03`） | P0 | 已实现并测试 | `packages/core/src/office-formats.ts`, `packages/core/src/parser.ts`, `packages/core/src/statistical-checks.ts`, `packages/core/src/deterministic-engine.ts`, `tests/rwbv11-rect02.test.ts` |
+- **判定依据**：V04-E01 对应的全部实现载体均已在当前仓库中定位核验。
+- **关联证据**：packages/core/src/office-formats.ts；packages/core/src/parser.ts；packages/core/src/statistical-checks.ts；packages/core/src/deterministic-engine.ts；tests/rwbv11-rect02.test.ts
+
+### [已实证 · INFO] 规格已映射实证（V04-E02）
+- **位置**：`docs/TRACEABILITY-AND-TESTS.md` 第 65 行（锚点 `anc_1jue0a1`）｜ **来源**：`deterministic`
+- **原文摘录**：> | `V04-E02` | **整改包 B（撤稿 DOI 端到端闭环与三态机）**：平衡括号 DOI 提取与畸形 DOI 识别、DOI 优先配额、Crossref + OpenAlex 独立双源并发、强制 State A/B/C 三态机（失败/超时/代理拦截/字段缺失/双源冲突/离线均严禁折叠为 `PASS`）（`B-DOI-01..07`, `A04`, `R06`） | P0 | 已实现并测试 | `packages/core/src/source-provenance.ts`, `packages/core/src/live-verifier.ts`, `packages/core/src/deterministic-engine.ts`, `packages/core/src/types.ts`, `tests/rwbv11-rect02.test.ts` |
+- **判定依据**：V04-E02 对应的全部实现载体均已在当前仓库中定位核验。
+- **关联证据**：packages/core/src/source-provenance.ts；packages/core/src/live-verifier.ts；packages/core/src/deterministic-engine.ts；packages/core/src/types.ts；tests/rwbv11-rect02.test.ts
+
+### [已实证 · INFO] 规格已映射实证（V04-E03）
+- **位置**：`docs/TRACEABILITY-AND-TESTS.md` 第 66 行（锚点 `anc_0fjzibb`）｜ **来源**：`deterministic`
+- **原文摘录**：> | `V04-E03` | **整改包 C（C1/C2/C3 确定性财务计算引擎）**：行名单位/序号清洗、多列/列表/跨句聚合、单位统一换算与不兼容拒绝、列序无关横向合计、显式错误公式与表文毛利率对比、期间/税制/精度/缺依据口径守卫及 9 字段定位输出（`C-FIN-01..09`, `F02`, `F04`, `R01`, `R02`） | P0 | 已实现并测试 | `packages/core/src/financial-forensics.ts`, `packages/core/src/deterministic-engine.ts`, `packages/core/src/profiles.ts`, `tests/rwbv11-rect02.test.ts` |
+- **判定依据**：V04-E03 对应的全部实现载体均已在当前仓库中定位核验。
+- **关联证据**：packages/core/src/financial-forensics.ts；packages/core/src/deterministic-engine.ts；packages/core/src/profiles.ts；tests/rwbv11-rect02.test.ts
+
+### [已实证 · INFO] 规格已映射实证（V04-E04）
+- **位置**：`docs/TRACEABILITY-AND-TESTS.md` 第 67 行（锚点 `anc_0dyknlp`）｜ **来源**：`deterministic`
+- **原文摘录**：> | `V04-E04` | **整改包 D（统一事实元组跨文件一致性引擎）**：表↔表、正文↔正文、表↔正文及同义指标跨文件抽取，期间/税制/版本/事件与披露日/同名不同定义等价前置门控、对象状态与显式跨文件引用冲突定位及 8 字段输出（`D-CROSS-01..09`, `M01..M04`, `R03`） | P0 | 已实现并测试 | `packages/core/src/cross-doc-engine.ts`, `packages/core/src/deterministic-engine.ts`, `tests/rwbv11-rect02.test.ts` |
+- **判定依据**：V04-E04 对应的全部实现载体均已在当前仓库中定位核验。
+- **关联证据**：packages/core/src/cross-doc-engine.ts；packages/core/src/deterministic-engine.ts；tests/rwbv11-rect02.test.ts
+
+### [已实证 · INFO] 规格已映射实证（V04-E05）
+- **位置**：`docs/TRACEABILITY-AND-TESTS.md` 第 68 行（锚点 `anc_04ok4fy`）｜ **来源**：`deterministic`
+- **原文摘录**：> | `V04-E05` | **整改包 E（表文数据错配与新闻表达边界）**：文内表↔文数据错配诊断（对象/年份/单位/相似指标/排序结论反转）、新闻体句级纯修辞分离与具名机构/专家防误报，修复 `fileRefRegex` 误将 `.html` 网址报为缺失本地文件（`AI04`, `R04`, `N02`, `N04`） | P1 | 已实现并测试 | `packages/core/src/data-mismatch.ts`, `packages/core/src/genre.ts`, `packages/core/src/parser.ts`, `packages/core/src/deterministic-engine.ts`, `tests/rwbv11-rect02.test.ts` |
+- **判定依据**：V04-E05 对应的全部实现载体均已在当前仓库中定位核验。
+- **关联证据**：packages/core/src/data-mismatch.ts；packages/core/src/genre.ts；packages/core/src/parser.ts；packages/core/src/deterministic-engine.ts；tests/rwbv11-rect02.test.ts
+
 ### [已实证 · INFO] 规格已映射实证（SPEC-01）
 - **位置**：`docs/archive/SPEC-v0.1.md` 第 9 行（锚点 `anc_1ox7aeu`）｜ **来源**：`deterministic`
 - **原文摘录**：> | `SPEC-01` | 核心标注 | 支持对 Markdown、纯文本、HTML 网页、CSV 表格与图片生成带稳定锚点指纹（W3C 风格上下文哈希 + 行号）的实时标注与索引。 | `packages/core/src/parser.ts` |
@@ -401,10 +431,10 @@
 ## 四、审查覆盖范围与盲区自检（强制声明）
 
 ### 本次已覆盖
-- 本地自动核算与规则检查：文体与用途识别（技术规格 / 工程文档体裁 · 财务经营 / 业务汇报体裁）、来源可靠度初评、引文与证据编号闭环、表格/利润/比率/列表算术验算与文内前后一致检查（共覆盖 7 份文本文档）
-- 跨文件口径一致性比对（覆盖 7 份文本文档的共享表格主键、核心指标与完工状态）
+- 本地自动核算与规则检查：文体与用途识别（硬事实 / 数据报表体裁 · 新闻报道 / 公共资讯体裁）、来源可靠度初评、引文与证据编号闭环、脚注/表注统计样本量关联、表格/利润/毛利率公式验算与表文数据绑定核对（共覆盖 7 份文本文档）
+- 跨文件口径一致性比对（覆盖 7 份文本文档的实体-指标-期间-口径-状态与显式引用核对）
 - 权威基准红线回扫与多文件口径一致性对照
 
 ### 本次未覆盖 / 能力边界
-- 尚未执行免费公开库联网查证：文内文献/DOI/网页链接仅完成离线结构与来源初评，点击「联网查证来源」即可免配置核查公开学术库（含撤稿检测）与链接存活。
+- 尚未执行免费公开库联网查证：文内文献/DOI/网页链接仅完成离线结构与来源初评，点击「联网查证来源」即可免配置核查公开学术库（Crossref + OpenAlex 双源撤稿检测）与链接存活。
 - 未连接可选 AI 辅助模型：未执行深层语义交叉推理与隐性语境压力测试（可在右上角「AI 辅助设置」按需开启）。

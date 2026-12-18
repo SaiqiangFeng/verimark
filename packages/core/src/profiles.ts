@@ -366,13 +366,19 @@ export function detectProjectProfile(documents: InputDocument[]): ProfileDetecti
   }
 
   // Executive report cues
-  if (/汇报|周报|月报|季报|报表|复盘|交付|呈报|exec|q[1-4]|briefing|report|pitch|proposal|deck/i.test(allPaths)) {
+  if (/汇报|周报|月报|季报|报表|复盘|交付|呈报|财务|利润表|损益表|exec|q[1-4]|briefing|report|pitch|proposal|deck/i.test(allPaths)) {
     scores['executive-report'] += 6;
     reasons['executive-report'].push('文件名命中工作汇报/经营报表/季度呈报特征');
   }
-  if (/(KPI|OKR|里程碑|验收|营收|毛利率|同比|环比|复盘|ROI|合计|总计|季度汇报|呈报|签约额)/i.test(sampleText)) {
-    scores['executive-report'] += 4;
-    reasons['executive-report'].push('正文包含经营指标、同比环比、KPI 或验收口径');
+  if (/(KPI|OKR|里程碑|验收|营业收入|营业成本|营收|毛利|净利润|毛利率|同比|环比|复盘|ROI|合计|总计|季度汇报|财务摘要|呈报|签约额)/i.test(sampleText)) {
+    scores['executive-report'] += 5;
+    reasons['executive-report'].push('正文包含经营指标、财务利润口径、同比环比、KPI 或验收口径');
+  }
+
+  // News / public journalism cues keep news articles on article-essay unless explicitly formatted as corporate briefing
+  if (/(?:新华社|中新社|本报(?:北京|上海|青岛|广州)?(?:\d{1,2}月\d{1,2}日)?电|记者[\u4e00-\u9fa5]{2,4}|深度报道|特稿|发自[\u4e00-\u9fa5]{2,4}电|路透社|美联社|彭博社|财新网|Press\s*Release)/i.test(sampleText)) {
+    scores['article-essay'] += 6;
+    reasons['article-essay'].push('检测到新闻/公共报道电头与记者署名，启用新闻事实与修辞分离策略');
   }
 
   // Pick highest score

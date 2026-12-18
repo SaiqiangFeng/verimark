@@ -234,7 +234,7 @@ describe('VeriMark V0.4 Stage B — 6-Task Composition, Workflows, Cross-Doc Dif
       'packages/extension/manifest.json',
     ];
     const rootPkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf-8')) as { version: string };
-    expect(rootPkg.version).toBe('0.4.1');
+    expect(rootPkg.version).toBe('0.4.2');
     for (const rel of versionFiles) {
       const json = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, rel), 'utf-8')) as { version: string };
       expect(json.version, `${rel} should match root version ${rootPkg.version}`).toBe(rootPkg.version);
